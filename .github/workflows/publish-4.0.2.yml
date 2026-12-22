@@ -1,0 +1,62 @@
+name: Publish PDFEditorHE 4.0.2
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-4.0.2.yml'
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the verified Windows build
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '51066035952'
+          pattern: 'PDFEditorHE-*'
+          merge-multiple: true
+          path: release
+      - name: Verify installers
+        working-directory: release
+        run: |
+          printf '%s\n' \
+            'f8a5ea9751233f2780c45255f35bc87b374973b22dc37fcc4ac38bfe687e6054  PDFEditorHE_4.0.2.0_x64_Setup.exe' \
+            'c74cdb440d7ec6c74da0dc35c94f29235b76d7a45ff2d0769db364d17ec44859  PDFEditorHE_4.0.2.0_x64.msix' > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+      - name: Create release without replacing any existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view v4.0.2 >/dev/null 2>&1; then
+            echo 'Release v4.0.2 already exists; leaving it untouched.'
+            exit 0
+          fi
+          cat > release-notes.md <<'EOF'
+          ## PDFEditorHE 4.0.2 — clickable PDF links
+          - Click internal links and table-of-contents entries to navigate to their destinations.
+          - Open web and email links, including visible URL text, in the default application.
+          - Hand cursor on hover; drag-to-pan and editing tools are preserved.
+          - Local file launch, script actions and unsupported protocols remain blocked.
+          - Windows runtime smoke tests passed. Full installer installation on the user's PC was not tested.
+
+          ## Downloads
+          - **Setup.exe**: standalone Windows x64 installer (not digitally signed).
+          - **MSIX**: unsigned Microsoft Store submission package, not a directly installable Store-signed distribution.
+          - **SHA256SUMS.txt**: checksums of both assets.
+
+          The Microsoft Store approval process is separate from this release.
+          Source is provided under AGPL-3.0-only; see LICENSE and third-party notices.
+          EOF
+          gh release create v4.0.2 \
+            release/PDFEditorHE_4.0.2.0_x64_Setup.exe \
+            release/PDFEditorHE_4.0.2.0_x64.msix \
+            release/SHA256SUMS.txt \
+            --target 0b6bad9e9db07344a7773b199144f7e82b41659e \
+            --title 'PDFEditorHE 4.0.2 — PDF hyperlink support' \
+            --notes-file release-notes.md --latest
