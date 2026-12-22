@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+token_cache.bin
+config.json
+*.db
+dist/
+build/
+*.msix
+*.exe
