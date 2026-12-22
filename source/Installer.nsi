@@ -7,7 +7,7 @@ Unicode true
   !error "OUTPUT must be set"
 !endif
 !ifndef VERSION
-  !define VERSION "4.0.3.0"
+  !define VERSION "4.0.4.0"
 !endif
 Name "PDFEditorHE"
 OutFile "${OUTPUT}"
@@ -45,6 +45,13 @@ Section "PDFEditorHE"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFEditorHE" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFEditorHE" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFEditorHE" "NoRepair" 1
+  WriteRegStr HKCU "Software\Classes\PDFEditorHE.Document" "" "PDF document (PDFEditorHE)"
+  WriteRegStr HKCU "Software\Classes\PDFEditorHE.Document\DefaultIcon" "" '"$INSTDIR\icon.ico"'
+  WriteRegStr HKCU "Software\Classes\PDFEditorHE.Document\shell\open\command" "" '"$INSTDIR\PDFEditorHE.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\.pdf\OpenWithProgids" "PDFEditorHE.Document" ""
+  WriteRegStr HKCU "Software\Classes\Applications\PDFEditorHE.exe\SupportedTypes" ".pdf" ""
+  WriteRegStr HKCU "Software\Classes\Applications\PDFEditorHE.exe\shell\open\command" "" '"$INSTDIR\PDFEditorHE.exe" "%1"'
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)' 
 SectionEnd
 Section "Uninstall"
   SetShellVarContext current
@@ -62,6 +69,8 @@ Section "Uninstall"
   Delete "$INSTDIR\tools.py"
   Delete "$INSTDIR\tools_ui.py"
   Delete "$INSTDIR\updates.py"
+  Delete "$INSTDIR\printing.py"
+  Delete "$INSTDIR\external_print.py"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\LICENSE-GPL-3.txt"
@@ -73,6 +82,10 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\__pycache__"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
+  DeleteRegValue HKCU "Software\Classes\.pdf\OpenWithProgids" "PDFEditorHE.Document"
+  DeleteRegKey HKCU "Software\Classes\PDFEditorHE.Document"
+  DeleteRegKey HKCU "Software\Classes\Applications\PDFEditorHE.exe"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFEditorHE"
   DeleteRegValue HKCU "Software\PDFEditorHE" "InstallDir"
   DeleteRegKey /ifempty HKCU "Software\PDFEditorHE"

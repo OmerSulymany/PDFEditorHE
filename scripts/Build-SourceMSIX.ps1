@@ -3,7 +3,7 @@ param(
     [string]$Publisher,
     [string]$PublisherDisplayName,
     [string]$DisplayName = 'PDFEditorHE',
-    [string]$Version = '4.0.3.0',
+    [string]$Version = '4.0.4.0',
     [switch]$SmokeOnly
 )
 $ErrorActionPreference = 'Stop'

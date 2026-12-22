@@ -21,9 +21,10 @@ import theme
 import tools
 import tools_ui
 import updates
+import external_print
 
 from PySide6.QtCore import (Qt, QRect, QRectF, QPointF, QPoint, Signal, Slot, QThread, QObject, QSize, QTimer,
-                            QEvent, QProcess, QTranslator, QLibraryInfo, QLocale, QUrl)
+                            QEvent, QProcess, QTranslator, QLibraryInfo, QLocale, QUrl, QLockFile)
 from PySide6.QtGui import (QAction, QActionGroup, QImage, QPixmap, QColor, QPen, QBrush, QIcon, QKeySequence,
                            QPainter, QFont, QGuiApplication, QPolygonF, QDesktopServices)
 from PySide6.QtWidgets import (
@@ -32,12 +33,13 @@ from PySide6.QtWidgets import (
     QPlainTextEdit, QSpinBox, QCheckBox, QPushButton, QColorDialog, QDialogButtonBox, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QDockWidget, QToolBar, QComboBox, QStatusBar, QMenu, QMenuBar, QRadioButton,
     QProgressDialog, QProgressBar, QAbstractItemView, QToolButton, QGroupBox, QStackedWidget, QWidget, QFrame,
-    QSizePolicy, QTreeWidget, QTreeWidgetItem, QTreeWidgetItemIterator, QHeaderView, QAbstractButton)
+    QSizePolicy, QTreeWidget, QTreeWidgetItem, QTreeWidgetItemIterator, QHeaderView, QAbstractButton, QSizeGrip)
 
 APP_NAME_KEY = "עורך PDF עברי"
-APP_VERSION = "4.0.3"
+APP_VERSION = "4.0.4"
 GAP = 16
 MARGIN = 32
+PRINT_RECEIVED = "--print-received" in sys.argv
 FRAME = 5      # עובי מסגרת השינוי-גודל בחלון בסגנון macOS
 
 
@@ -1879,6 +1881,26 @@ class MainWindow(QMainWindow):
         self.status = QStatusBar()
         self.status.setSizeGripEnabled(False)
         self.setStatusBar(self.status)
+        self.resize_grip = QSizeGrip(self)
+        self.resize_grip.setLayoutDirection(Qt.LeftToRight)
+        self.resize_grip.setFixedSize(18, 18)
+        self.resize_grip.setToolTip(T("גרור את הפינה לשינוי גודל החלון"))
+        self.resize_grip.setAccessibleName(T("שינוי גודל החלון"))
+        self._position_resize_grip()
+        self._print_seen = {}
+        self._print_candidates = {}
+        self._print_ready = []
+        self._print_lock = QLockFile(os.path.join(cloud.APP_DIR, "print-inbox.lock"))
+        self._print_lock.setStaleLockTime(0)
+        self.print_watch = QTimer(self)
+        self.print_watch.setInterval(2000)
+        self.print_watch.timeout.connect(self._scan_print_inbox)
+        self.print_inbox_button = QPushButton(T("פתח PDF שהודפס"))
+        self.print_inbox_button.clicked.connect(self.open_print_result)
+        self.print_inbox_button.hide()
+        self.status.addWidget(self.print_inbox_button)
+        if not PRINT_RECEIVED and cloud.get_pref("watch_print_inbox", False):
+            self._set_print_watch(True, persist=False)
         self.page_lbl = QLabel()
         self.status.addWidget(self.page_lbl)
 
@@ -1950,6 +1972,11 @@ class MainWindow(QMainWindow):
         lang_row.addStretch(1)
         lay.addSpacing(6)
         lay.addLayout(lang_row)
+        donate = QPushButton(T("תרומה באמצעות PayPal"))
+        donate.setObjectName("ghost")
+        donate.setCursor(Qt.PointingHandCursor)
+        donate.clicked.connect(self.donate)
+        lay.addWidget(donate, 0, Qt.AlignHCenter)
         h = QHBoxLayout()
         h.addStretch(1)
         h.addWidget(card)
@@ -2054,6 +2081,20 @@ class MainWindow(QMainWindow):
     def _update_frame_margins(self):
         m = FRAME if (self.mac_frame and not self.isMaximized() and not self.isFullScreen()) else 0
         self.setContentsMargins(m, m, m, m)
+        self._position_resize_grip()
+
+    def _position_resize_grip(self):
+        grip = getattr(self, "resize_grip", None)
+        if grip is not None:
+            # Use the physical lower-right corner in every language, including RTL.
+            grip.move(max(0, self.width()-grip.width()-1), max(0, self.height()-grip.height()-1))
+            grip.setVisible(not self.isMaximized() and not self.isFullScreen())
+            grip.raise_()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._position_resize_grip()
+
 
     def _win11_corners(self, round_):
         if sys.platform != "win32":
@@ -2185,7 +2226,10 @@ class MainWindow(QMainWindow):
         em.addAction(self._act(T("חילוץ עמודים ל-PDF חדש..."), self.extract_pages))
         m.addSeparator()
         self.a_print = self._act(T("הדפסה..."), self.print_doc, "Ctrl+P")
-        m.addAction(self.a_print)
+        self.a_preview = self._act(T("תצוגה מקדימה לפני הדפסה"), self.print_doc, "Ctrl+Shift+P")
+        m.addActions([self.a_print, self.a_preview])
+        self.a_external_print = self._act(T("הדפסה מתוכנה אחרת..."), self.external_print_dialog)
+        m.addAction(self.a_external_print)
         m.addSeparator()
         m.addAction(self._act(T("יציאה"), self.close, "Ctrl+Q"))
 
@@ -2336,6 +2380,8 @@ class MainWindow(QMainWindow):
         h.addAction(self._act(T("קיצורי גלילה, דפדוף ומסך מלא"), self.scroll_help))
         self.a_update = self._act(T("בדוק עדכונים"), self.check_updates)
         h.addAction(self.a_update)
+        self.a_donate = self._act(T("תרומה באמצעות PayPal"), self.donate)
+        h.addAction(self.a_donate)
         h.addAction(self._act(T("אודות"), self.about))
 
         # ---------- סרגל כלים ----------
@@ -2365,6 +2411,7 @@ class MainWindow(QMainWindow):
         self.cloud_btn.setMenu(cm)
         tb.addWidget(self.cloud_btn)
         tb.addAction(ia("save", self.a_save, T("שמור")))
+        tb.addAction(ia("print", self.a_preview, T("תצוגה מקדימה לפני הדפסה")))
         self.a_lock_tb = self._act(T("נעילה"), self.lock_clicked)
         tb.addAction(self.a_lock_tb)
         tb.addSeparator()
@@ -2495,7 +2542,7 @@ class MainWindow(QMainWindow):
 
     def _update_enabled(self):
         has = self.pdf.doc is not None
-        for a in (self.a_save, self.a_saveas, self.a_save_cloud, self.a_word, self.a_print, self.a_undo,
+        for a in (self.a_save, self.a_saveas, self.a_save_cloud, self.a_word, self.a_print, self.a_preview, self.a_undo,
                   self.a_redo, self.a_find, self.a_rot, self.a_rotl, self.a_del, self.a_ins, self.a_merge,
                   self.a_zoom_in, self.a_zoom_out, self.a_sidebar, self.a_bm_add, self.a_bm_show,
                   self.a_lock, self.a_lock_tb, self.a_first, self.a_last, self.a_next, self.a_prev,
@@ -3086,27 +3133,182 @@ class MainWindow(QMainWindow):
             self.status.showMessage(T("נשמר ✔"), 3000)
 
     def print_doc(self):
+        if not self.pdf.doc:
+            return
         try:
-            from PySide6.QtPrintSupport import QPrinter, QPrintDialog
+            from printing import PrintPreviewDialog
+            dlg = PrintPreviewDialog(self, self.pdf, self.cur)
+            dlg.exec()
         except ImportError:
             QMessageBox.warning(self, app_name(), T("רכיב ההדפסה אינו זמין"))
+        except Exception:
+            QMessageBox.warning(self, app_name(), T("לא ניתן ליצור תצוגה מקדימה."))
+
+    def donate(self):
+        if QMessageBox.question(self, T("תרומה באמצעות PayPal"), T(
+                "התרומה למפתח היא וולונטרית ואינה פותחת תכונות נוספות. כל התכונות זמינות בחינם.\nMicrosoft אינה נותנת חסות לתרומה.\n\nלפתוח את PayPal בדפדפן?"),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+            QDesktopServices.openUrl(QUrl("https://paypal.me/Omerq1770"))
+
+    def external_print_dialog(self):
+        dlg = QDialog(self)
+        dlg.setWindowTitle(T("הדפסה מתוכנה אחרת..."))
+        dlg.setMinimumWidth(480)
+        layout = QVBoxLayout(dlg)
+        label = QLabel(T("1. פתח את המסמך בתוכנה אחרת (Word, דפדפן ועוד).\n2. לחץ Ctrl+P ובחר PDFEditorHE (אם הותקנה) או Microsoft Print to PDF.\n3. שמור את קובץ ה-PDF בתיקייה שלהלן, ואז פתח אותו כאן."))
+        label.setWordWrap(True)
+        layout.addWidget(label)
+        path = QLineEdit(str(external_print.inbox_path()))
+        path.setReadOnly(True)
+        path.setLayoutDirection(Qt.LeftToRight)
+        layout.addWidget(path)
+        row = QHBoxLayout()
+        folder = QPushButton(T("פתח תיקיית הדפסות"))
+        folder.clicked.connect(self.open_print_folder)
+        row.addWidget(folder)
+        opened = QPushButton(T("פתח PDF שהודפס"))
+        opened.clicked.connect(lambda: self.open_print_result(choose=True))
+        row.addWidget(opened)
+        layout.addLayout(row)
+        watch = QCheckBox(T("הצג הודעה כשנוסף PDF חדש לתיקייה (רק כשהתוכנה פתוחה)") if updates.is_packaged() else T("פתח PDF חדש אוטומטית מהתיקייה (רק כשהתוכנה פתוחה)"))
+        watch.setObjectName("printInboxWatch")
+        watch.setChecked(self.print_watch.isActive())
+        watch.toggled.connect(self._set_print_watch)
+        layout.addWidget(watch)
+        if sys.platform == "win32" and not updates.is_packaged():
+            description = QLabel(T("מדפסת PDFEditorHE היא תור הדפסה אופציונלי המבוסס על Microsoft Print to PDF. ההתקנה דורשת הרשאת מנהל ואינה משנה את ברירת המחדל."))
+            description.setWordWrap(True)
+            layout.addWidget(description)
+            row = QHBoxLayout()
+            add = QPushButton(T("התקן מדפסת PDFEditorHE"))
+            add.clicked.connect(lambda: self._configure_external_printer(dlg, False))
+            remove = QPushButton(T("הסר מדפסת PDFEditorHE"))
+            remove.clicked.connect(lambda: self._configure_external_printer(dlg, True))
+            row.addWidget(add)
+            row.addWidget(remove)
+            layout.addLayout(row)
+        else:
+            note = QLabel(T("בגרסת החנות השתמש ב-Microsoft Print to PDF המובנית ב-Windows."))
+            note.setWordWrap(True)
+            layout.addWidget(note)
+        close = QPushButton(T("סגור"))
+        close.clicked.connect(dlg.accept)
+        layout.addWidget(close, 0, Qt.AlignHCenter)
+        dlg.exec()
+
+    def _configure_external_printer(self, dialog, remove):
+        text = T("להסיר את תור ההדפסה PDFEditorHE בלבד?") if remove else T("להוסיף את מדפסת PDFEditorHE באמצעות הדרייבר המובנה של Microsoft ולהפעיל קבלה מתיקיית ההדפסות? Windows יבקש הרשאת מנהל.")
+        if QMessageBox.question(dialog, app_name(), text, QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
-        printer = QPrinter(QPrinter.HighResolution)
-        if QPrintDialog(printer, self).exec() != QDialog.Accepted:
-            return
-        painter = QPainter(printer)
-        for i in range(self.pdf.page_count):
-            if i:
-                printer.newPage()
-            img = pix_to_qimage(self.pdf.render_page(i, 300 / 72))
-            rect = painter.viewport()
-            size = img.size()
-            size.scale(rect.size(), Qt.KeepAspectRatio)
-            painter.setViewport(rect.x(), rect.y(), size.width(), size.height())
-            painter.setWindow(img.rect())
-            painter.drawImage(0, 0, img)
-            painter.setViewport(rect)
-        painter.end()
+        def done(code):
+            if code == 0:
+                if not remove:
+                    self._set_print_watch(True)
+                    check = dialog.findChild(QCheckBox, "printInboxWatch")
+                    if check is not None:
+                        check.blockSignals(True)
+                        check.setChecked(self.print_watch.isActive())
+                        check.blockSignals(False)
+                QMessageBox.information(dialog, app_name(), T("פעולת המדפסת הושלמה בהצלחה."))
+            elif code == 2:
+                QMessageBox.warning(dialog, app_name(), T("Microsoft Print to PDF אינה זמינה. הפעל אותה בתכונות Windows ונסה שוב."))
+            elif code == 3:
+                QMessageBox.warning(dialog, app_name(), T("כבר קיימת מדפסת אחרת בשם PDFEditorHE. לא בוצע בה שינוי."))
+            elif code != 4:
+                QMessageBox.warning(dialog, app_name(), T("לא ניתן להשלים את פעולת המדפסת. בדוק את ההרשאות ושירות ההדפסה."))
+        run_in_thread(dialog, external_print.configure_printer, done,
+                      lambda _: done(1), remove, busy_text=T("מגדיר מדפסת..."))
+
+    def open_print_folder(self):
+        try:
+            folder = external_print.inbox_path()
+            folder.mkdir(parents=True, exist_ok=True)
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+        except OSError:
+            QMessageBox.warning(self, app_name(), T("לא ניתן לפתוח את תיקיית ההדפסות."))
+
+    def _print_snapshot(self):
+        result = {}
+        try:
+            for p in external_print.inbox_path().iterdir():
+                if p.suffix.lower() != ".pdf" or p.is_symlink() or not p.is_file():
+                    continue
+                try:
+                    st = p.stat()
+                    result[str(p)] = (st.st_size, st.st_mtime_ns)
+                except OSError:
+                    pass
+        except OSError:
+            pass
+        return result
+
+    def _set_print_watch(self, enabled, persist=True):
+        if enabled:
+            try:
+                external_print.inbox_path().mkdir(parents=True, exist_ok=True)
+                if not self._print_lock.isLocked() and not self._print_lock.tryLock(0):
+                    # Another PDFEditorHE window owns the active receiver.
+                    return
+                self._print_seen = self._print_snapshot()
+                self._print_candidates = {}
+                self.print_watch.start()
+            except OSError:
+                enabled = False
+        if not enabled:
+            self.print_watch.stop()
+            if self._print_lock.isLocked():
+                self._print_lock.unlock()
+        if persist:
+            cloud.set_pref("watch_print_inbox", bool(enabled))
+
+    def _scan_print_inbox(self):
+        snapshot = self._print_snapshot()
+        for path, state in snapshot.items():
+            if self._print_seen.get(path) == state or state[0] < 16:
+                continue
+            if self._print_candidates.get(path) != state:
+                self._print_candidates[path] = state
+                continue
+            try:
+                with open(path, "rb") as stream:
+                    if stream.read(5) != b"%PDF-":
+                        continue
+                    stream.seek(max(0, state[0] - 2048))
+                    if b"%%EOF" not in stream.read():
+                        continue
+            except OSError:
+                continue
+            self._print_seen[path] = state
+            self._print_candidates.pop(path, None)
+            if path not in self._print_ready:
+                self._print_ready.append(path)
+            self.print_inbox_button.show()
+            self.status.showMessage(T("קובץ PDF חדש התקבל מתיקיית ההדפסות."), 6000)
+        self._print_seen = {p: st for p, st in self._print_seen.items() if p in snapshot}
+        self._print_candidates = {p: st for p, st in self._print_candidates.items() if p in snapshot}
+        self._print_ready = [p for p in self._print_ready if p in snapshot]
+        self.print_inbox_button.setVisible(bool(self._print_ready))
+        # The user opted in. Launch a fresh viewer so no open edits are replaced.
+        # Store edition uses the in-app receipt instead of starting an unpackaged process.
+        if self._print_ready and not updates.is_packaged() and sys.platform == "win32" and not QApplication.activeModalWidget():
+            path = self._print_ready[0]
+            args = ["--print-received", path]
+            if not getattr(sys, "frozen", False):
+                args.insert(0, os.path.abspath(__file__))
+            started, _pid = QProcess.startDetached(sys.executable, args)
+            if started:
+                self._print_ready.pop(0)
+                self.print_inbox_button.setVisible(bool(self._print_ready))
+
+    def open_print_result(self, _checked=False, choose=False):
+        path = self._print_ready[0] if self._print_ready and not choose else None
+        if not path:
+            path, _ = QFileDialog.getOpenFileName(self, T("פתח PDF שהודפס"), str(external_print.inbox_path()), "PDF (*.pdf)")
+        if path:
+            self.load(path=path)
+            if self.pdf.path and os.path.normcase(os.path.abspath(self.pdf.path)) == os.path.normcase(os.path.abspath(path)):
+                self._print_ready = [p for p in self._print_ready if p != path]
+                self.print_inbox_button.setVisible(bool(self._print_ready))
 
     # ---------------- רינדור ----------------
     def _page_pixmap(self, p):
@@ -3802,6 +4004,9 @@ class MainWindow(QMainWindow):
             e.ignore()
             return
         if self._restarting or self.maybe_save():
+            self.print_watch.stop()
+            if self._print_lock.isLocked():
+                self._print_lock.unlock()
             e.accept()
         else:
             e.ignore()
@@ -3877,8 +4082,9 @@ def main():
     app.setStyle("Fusion")
     w = setup_theme(app)
     w.show()
-    if len(sys.argv) > 1 and os.path.isfile(sys.argv[1]):
-        QTimer.singleShot(100, lambda: w.load(path=sys.argv[1]))
+    paths = [arg for arg in sys.argv[1:] if arg != "--print-received"]
+    if paths and os.path.isfile(paths[0]):
+        QTimer.singleShot(100, lambda: w.load(path=paths[0]))
     sys.exit(app.exec())
 
 
