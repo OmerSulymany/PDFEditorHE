@@ -6,11 +6,11 @@ PDFEditorHE is a multilingual Windows desktop PDF editor. View and annotate docu
 
 ## Download / הורדה
 
-[**PDFEditorHE 4.0.2 for Windows (x64)**](https://github.com/OmerSulymany/PDFEditorHE/releases/tag/v4.0.2)
+[**PDFEditorHE 4.0.3 for Windows (x64)**](https://github.com/OmerSulymany/PDFEditorHE/releases/tag/v4.0.3)
 
-- [Standalone Windows installer (EXE)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.2/PDFEditorHE_4.0.2.0_x64_Setup.exe) — unsigned.
-- [Microsoft Store submission package (MSIX)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.2/PDFEditorHE_4.0.2.0_x64.msix) — unsigned, intended for Store submission.
-- [SHA-256 checksums](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.2/SHA256SUMS.txt).
+- [Standalone Windows installer (EXE)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.3/PDFEditorHE_4.0.3.0_x64_Setup.exe) — unsigned.
+- [Microsoft Store submission package (MSIX)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.3/PDFEditorHE_4.0.3.0_x64.msix) — unsigned, intended for Store submission.
+- [SHA-256 checksums](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.3/SHA256SUMS.txt).
 
 ## What is in this repository
 
@@ -29,7 +29,7 @@ PDFEditorHE is a multilingual Windows desktop PDF editor. View and annotate docu
 
 ## Release status
 
-Version 4.0.2 is available on GitHub. Windows runtime smoke tests passed; full end-user installation has not been tested. Microsoft Store certification and publication are separate; this GitHub release has not been submitted to the Store.
+Version 4.0.3 is available on GitHub. Windows runtime smoke tests and a standalone installer installation test passed. A live end-to-end upgrade on a user's PC has not been tested. Microsoft Store certification and publication are separate; this GitHub release has not been submitted to the Store.
 
 ## License
 
@@ -40,3 +40,7 @@ Do not include personal documents, access tokens or organization credentials in 
 ## Version 4.0.2
 
 In the hand/view mode, click annotated internal PDF links (including exact destinations), web links and visible web/email addresses. A pointing-hand cursor identifies clickable areas. Dragging still pans or swipes; editing tools still edit. Local file launches, scripts and unsupported protocols are not executed.
+
+## Version 4.0.3 — Check for updates
+
+The toolbar and Help menu have a Check for updates action. The standalone Windows app checks this repository's latest stable GitHub release on demand and verifies the download length and GitHub SHA-256 digest before asking the user to launch the installer. The installer remains unsigned; Windows security prompts are not bypassed. The MSIX edition opens Microsoft Store instead. Install 4.0.3 once to enable the feature. Future releases must use a stable `vMAJOR.MINOR.PATCH` tag and the asset name `PDFEditorHE_MAJOR.MINOR.PATCH.0_x64_Setup.exe` with GitHub's SHA-256 digest.
