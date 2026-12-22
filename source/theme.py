@@ -62,6 +62,7 @@ def pick_font_family(lang="he"):
 
 _P = 'fill="none" stroke="{c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'
 ICONS = {
+    "update": f'<path {_P} d="M20 11a8 8 0 1 0-2.3 6.6M20 5v6h-6M4 13a8 8 0 0 0 13.7 5.6"/>',
     "open": f'<path {_P} d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8h-7.6l-1.8-2.3A1.5 1.5 0 0 0 8.9 5H4.5A1.5 1.5 0 0 0 3 6.5z"/>',
     "cloud": f'<path {_P} d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.7 4.7 0 0 0 7 18.5z"/>',
     "save": f'<path {_P} d="M12 4v11"/><path {_P} d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path {_P} d="M4.5 15.5v2.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2.5"/>',

@@ -20,6 +20,7 @@ from pdf_core import PdfDocument, has_hebrew
 import theme
 import tools
 import tools_ui
+import updates
 
 from PySide6.QtCore import (Qt, QRect, QRectF, QPointF, QPoint, Signal, Slot, QThread, QObject, QSize, QTimer,
                             QEvent, QProcess, QTranslator, QLibraryInfo, QLocale, QUrl)
@@ -34,7 +35,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QTreeWidget, QTreeWidgetItem, QTreeWidgetItemIterator, QHeaderView, QAbstractButton)
 
 APP_NAME_KEY = "עורך PDF עברי"
-APP_VERSION = "4.0.2"
+APP_VERSION = "4.0.3"
 GAP = 16
 MARGIN = 32
 FRAME = 5      # עובי מסגרת השינוי-גודל בחלון בסגנון macOS
@@ -137,6 +138,30 @@ def run_in_thread(parent, fn, on_done, on_fail, *args, busy_text=None, **kwargs)
     th.finished.connect(th.deleteLater)
     parent._workers = getattr(parent, "_workers", [])[-10:] + [(th, w)]
     th.start()
+
+
+class UpdateJob(QThread):
+    progressed = Signal(int)
+
+    def __init__(self, release=None, parent=None):
+        super().__init__(parent)
+        self.release = release
+        self.result = None
+        self.error = False
+        self.cancelled = False
+
+    def run(self):
+        try:
+            if self.release is None:
+                self.result = updates.check_for_update(APP_VERSION, self.isInterruptionRequested)
+            else:
+                self.result = updates.download_installer(self.release, self.isInterruptionRequested,
+                                                         self.progressed.emit)
+        except updates.UpdateCancelled:
+            self.cancelled = True
+        except Exception:
+            # Do not show untrusted remote error text or download credentials.
+            self.error = True
 
 
 class ConvertJob(QThread):
@@ -1765,6 +1790,8 @@ class MainWindow(QMainWindow):
         self._fs = None
         self._fs_reveal = False
         self._restarting = False
+        self._update_job = None
+        self._update_prog = None
         self.dark_pages = bool(cloud.get_pref("dark_pages", False))
         self.layout_mode = cloud.get_pref("layout_mode", "continuous")
         if self.layout_mode not in LAYOUTS:
@@ -2307,6 +2334,8 @@ class MainWindow(QMainWindow):
 
         h = mb.addMenu(T("&עזרה"))
         h.addAction(self._act(T("קיצורי גלילה, דפדוף ומסך מלא"), self.scroll_help))
+        self.a_update = self._act(T("בדוק עדכונים"), self.check_updates)
+        h.addAction(self.a_update)
         h.addAction(self._act(T("אודות"), self.about))
 
         # ---------- סרגל כלים ----------
@@ -2381,6 +2410,9 @@ class MainWindow(QMainWindow):
         tb.addWidget(self.scroll_btn)
         tb.addAction(self.a_dark)
         tb.addAction(self.a_fullscreen)
+        tb.addAction(ia("update", self.a_update, T("בדוק עדכונים")))
+        update_btn = tb.widgetForAction(self.a_update)
+        update_btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         tb.addSeparator()
         tb.addAction(ia("zoom_out", self.a_zoom_out, T("הקטן")))
         self.zoom_box = QComboBox()
@@ -3671,6 +3703,92 @@ class MainWindow(QMainWindow):
             if self.library_win and self.library_win.isVisible():
                 self.library_win.reload()
 
+    def check_updates(self):
+        if self._update_job is not None:
+            return
+        if updates.is_packaged():
+            if QMessageBox.question(self, T("בדוק עדכונים"), T(
+                    "גרסה זו מותקנת דרך Microsoft Store. לפתוח את החנות כדי לבדוק עדכונים?"),
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+                QDesktopServices.openUrl(QUrl(updates.STORE_URL))
+            return
+        self._start_update_job()
+
+    def _start_update_job(self, release=None):
+        if self._update_job is not None:
+            return
+        downloading = release is not None
+        msg = T("מוריד עדכון מ-GitHub…") if downloading else T("בודק עדכונים ב-GitHub…")
+        prog = QProgressDialog(msg, T("ביטול"), 0, 100 if downloading else 0, self)
+        prog.setWindowTitle(T("בדוק עדכונים"))
+        prog.setWindowModality(Qt.WindowModal)
+        prog.setMinimumDuration(0)
+        prog.setAutoClose(False)
+        prog.setAutoReset(False)
+        if downloading:
+            prog.setValue(0)
+        job = UpdateJob(release, self)
+        self._update_job, self._update_prog = job, prog
+        self.a_update.setEnabled(False)
+        prog.canceled.connect(job.requestInterruption)
+        job.progressed.connect(prog.setValue)
+        job.finished.connect(self._finish_update_job)
+        prog.show()
+        job.start()
+
+    @Slot()
+    def _finish_update_job(self):
+        job, prog = self._update_job, self._update_prog
+        if job is None:
+            return
+        self._update_job = self._update_prog = None
+        cancelled = job.cancelled or job.isInterruptionRequested() or prog.wasCanceled()
+        prog.blockSignals(True)
+        prog.close()
+        prog.deleteLater()
+        self.a_update.setEnabled(True)
+        release, result, error = job.release, job.result, job.error
+        job.deleteLater()
+        if cancelled:
+            if release is not None and result:
+                updates.discard_download(result)
+            return
+        title = T("בדוק עדכונים")
+        if error:
+            if QMessageBox.question(self, title, T(
+                    "לא ניתן לבדוק או להוריד את העדכון באופן בטוח. בדוק את החיבור לרשת. לפתוח את דף הגרסאות ב-GitHub?"),
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+                QDesktopServices.openUrl(QUrl(updates.RELEASES_URL))
+            return
+        if release is None:
+            if result is None:
+                QMessageBox.information(self, title, T("התוכנה מעודכנת לגרסה {v}.", v=APP_VERSION))
+                return
+            if sys.platform != "win32":
+                QDesktopServices.openUrl(QUrl(updates.RELEASES_URL))
+                return
+            if QMessageBox.question(self, title, T(
+                    "גרסה מותקנת: {old}\nגרסה חדשה: {new}\nגודל: {mb} MB\n\nלהוריד את קובץ ההתקנה מ-GitHub?",
+                    old=APP_VERSION, new=result.version, mb=round(result.size / 1024**2)),
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+                self._start_update_job(result)
+            return
+        # An unsigned update must never be run silently. Leave Windows security
+        # prompts intact; obtain explicit consent and respect unsaved documents.
+        if QMessageBox.question(self, title, T(
+                "גרסה {v} הורדה ואומתה מול SHA-256 של GitHub. קובץ ההתקנה עשוי להיות ללא חתימה דיגיטלית.\n\nלסגור את התוכנה ולהפעיל את אשף ההתקנה?", v=release.version),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes or not self.maybe_save():
+            updates.discard_download(result)
+            return
+        try:
+            os.startfile(str(result))
+        except OSError:
+            QMessageBox.warning(self, title, T("לא ניתן להפעיל את קובץ ההתקנה. ניתן להוריד אותו מדף הגרסאות ב-GitHub."))
+            updates.discard_download(result)
+            return
+        self._restarting = True
+        self.close()
+
     def about(self):
         QMessageBox.about(self, app_name(), f"<b>{app_name()}</b> {APP_VERSION}<br><br>" + T(
             "צפייה ועריכה של קבצי PDF עם תמיכה מלאה בעברית, סימניות, נעילה בסיסמה, מצב כהה, "
@@ -3679,6 +3797,10 @@ class MainWindow(QMainWindow):
             + "<br><br>PyMuPDF • pdf2docx • segno • Qt")
 
     def closeEvent(self, e):
+        if self._update_job is not None:
+            self._update_job.requestInterruption()
+            e.ignore()
+            return
         if self._restarting or self.maybe_save():
             e.accept()
         else:

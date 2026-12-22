@@ -7,7 +7,7 @@ Unicode true
   !error "OUTPUT must be set"
 !endif
 !ifndef VERSION
-  !define VERSION "4.0.2.0"
+  !define VERSION "4.0.3.0"
 !endif
 Name "PDFEditorHE"
 OutFile "${OUTPUT}"
@@ -61,6 +61,7 @@ Section "Uninstall"
   Delete "$INSTDIR\theme.py"
   Delete "$INSTDIR\tools.py"
   Delete "$INSTDIR\tools_ui.py"
+  Delete "$INSTDIR\updates.py"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\LICENSE-GPL-3.txt"
