@@ -24,6 +24,16 @@ with tempfile.TemporaryDirectory() as temp:
     document.new_page().insert_text((72,72), "PDFEditorHE synthetic sample")
     document.save(path)
     document.close()
+    # Confirm the trimmed python-docx package still loads its canonical
+    # template and pdf2docx converts a generated PDF into a valid DOCX.
+    assert docx.Document().paragraphs is not None
+    converted = Path(temp) / "test.docx"
+    converter = pdf2docx.Converter(str(path))
+    try:
+        converter.convert(str(converted), start=0, end=1)
+    finally:
+        converter.close()
+    assert "PDFEditorHE synthetic sample" in "\n".join(p.text for p in docx.Document(str(converted)).paragraphs)
     assert tools.make_qr_png("https://example.com").startswith(b"\x89PNG")
     compressed, original_size, new_size = tools.compress_bytes(path.read_bytes())
     assert compressed.startswith(b"%PDF") and new_size <= original_size
@@ -37,4 +47,4 @@ with tempfile.TemporaryDirectory() as temp:
     gui.processEvents()
     assert win.pdf.page_count == 1
     win.close()
-print("Windows smoke test passed: runtime imports, PDF viewer, QR, compression and DPAPI.")
+print("Windows smoke test passed: runtime imports, PDF viewer, PDF-to-Word, QR, compression and DPAPI.")

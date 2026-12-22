@@ -31,6 +31,13 @@ for wheel in src.glob("*.whl"):
 for folder in dest.glob("*.data"):
     if folder.is_dir():
         shutil.rmtree(folder)
+# The unpacked python-docx development template contains OPC-reserved file
+# names ([Content_Types].xml and .rels). Runtime uses default.docx instead.
+shutil.rmtree(dest / "docx" / "templates" / "default-docx-template", ignore_errors=True)
+# NumPy's optional f2py development tests include dot-prefixed fixture names.
+shutil.rmtree(dest / "numpy" / "f2py" / "tests", ignore_errors=True)
+# Keep the compressed default document, all runtime binaries, and licenses.
+assert (dest / "docx" / "templates" / "default.docx").is_file()
 '@
 python -c $extract $wheels $site
 if ($LASTEXITCODE -ne 0) { throw 'Wheel extraction failed.' }
@@ -102,7 +109,7 @@ if (-not $makeAppx) { throw 'Windows SDK MakeAppx.exe was not found.' }
 $out = Join-Path $root 'dist'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 $msix = Join-Path $out "PDFEditorHE_${Version}_x64.msix"
-& $makeAppx.FullName pack /d $payload /p $msix /o
+& $makeAppx.FullName pack /d $payload /p $msix /o /v
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $msix)) { throw 'MSIX package failed.' }
 Get-FileHash -Path $msix -Algorithm SHA256
 Write-Host 'Built unsigned MSIX for Store submission; Windows installation and certification validation still required.'
