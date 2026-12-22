@@ -44,3 +44,18 @@ In the hand/view mode, click annotated internal PDF links (including exact desti
 ## Version 4.0.3 — Check for updates
 
 The toolbar and Help menu have a Check for updates action. The standalone Windows app checks this repository's latest stable GitHub release on demand and verifies the download length and GitHub SHA-256 digest before asking the user to launch the installer. The installer remains unsigned; Windows security prompts are not bypassed. The MSIX edition opens Microsoft Store instead. Install 4.0.3 once to enable the feature. Future releases must use a stable `vMAJOR.MINOR.PATCH` tag and the asset name `PDFEditorHE_MAJOR.MINOR.PATCH.0_x64_Setup.exe` with GitHub's SHA-256 digest.
+
+
+## Version 4.0.4 — Print preview, donations and virtual printing
+
+The updated source includes a physical bottom-right resize grip, print preview (Ctrl+P), printer and page setup, and a voluntary PayPal donation button. Printing from the preview renders PDF pages as images at bounded resolution; document links and other editor features are unchanged.
+
+### Print from Word, a web browser, or another Windows application
+
+1. In the standalone PDFEditorHE app, choose **File → Print from another application → Install PDFEditorHE printer** and approve the Windows administrator prompt. The application creates a queue using the existing Microsoft Print to PDF driver and PORTPROMPT: port; it does not install a new driver or change the default printer.
+2. In the other application, press Ctrl+P and choose **PDFEditorHE**.
+3. When Windows asks where to save, select the **PDFEditorHE Prints** folder under your Documents folder (the app shows its actual path).
+4. Leave PDFEditorHE open with automatic intake enabled. The app opens complete new PDFs from this folder in separate windows. To use a different folder or while the app is closed, open the generated file manually.
+5. To remove the optional printer, use **File → Print from another application → Remove PDFEditorHE printer** before uninstalling the application. The queue is optional and machine-wide, whereas the standalone app is installed per user.
+
+The Microsoft Store edition uses the built-in **Microsoft Print to PDF** instead and can show a notification when a file is received in the designated folder. Actual virtual-printer registration and printing from other desktop applications need to be verified on Windows with the built-in driver available. Donations are optional and use a separate browser page; no features require payment.
