@@ -23,3 +23,6 @@ This kit is a **release preparation bundle, not a final Store MSIX and not a com
 - Original v4.0 EXE is not replaced by this kit.
 
 Do not distribute as an approved release until publisher identity, source rights, applicable third-party license obligations, privacy/support URLs and Windows certification readiness have been verified.
+
+## GitHub Actions build
+The repository's Windows build workflow performs a smoke test on source-related pushes. A manual run can build the account-specific unsigned MSIX using the exact Partner Center identity fields. It still needs Windows installation/certification validation before Store submission.
