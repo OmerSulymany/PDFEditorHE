@@ -6,11 +6,11 @@ PDFEditorHE is a multilingual Windows desktop PDF editor. View and annotate docu
 
 ## Download / הורדה
 
-[**PDFEditorHE 4.0.3 for Windows (x64)**](https://github.com/OmerSulymany/PDFEditorHE/releases/tag/v4.0.3)
+[**PDFEditorHE 4.0.4 for Windows (x64)**](https://github.com/OmerSulymany/PDFEditorHE/releases/tag/v4.0.4)
 
-- [Standalone Windows installer (EXE)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.3/PDFEditorHE_4.0.3.0_x64_Setup.exe) — unsigned.
-- [Microsoft Store submission package (MSIX)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.3/PDFEditorHE_4.0.3.0_x64.msix) — unsigned, intended for Store submission.
-- [SHA-256 checksums](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.3/SHA256SUMS.txt).
+- [Standalone Windows installer (EXE)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.4/PDFEditorHE_4.0.4.0_x64_Setup.exe) — unsigned.
+- [Microsoft Store submission package (MSIX)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.4/PDFEditorHE_4.0.4.0_x64.msix) — unsigned, intended for Store submission.
+- [SHA-256 checksums](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.4/SHA256SUMS.txt).
 
 ## What is in this repository
 
@@ -29,7 +29,7 @@ PDFEditorHE is a multilingual Windows desktop PDF editor. View and annotate docu
 
 ## Release status
 
-Version 4.0.3 is available on GitHub. Windows runtime smoke tests and a standalone installer installation test passed. A live end-to-end upgrade on a user's PC has not been tested. Microsoft Store certification and publication are separate; this GitHub release has not been submitted to the Store.
+Version 4.0.4 is available on GitHub. Windows runtime smoke tests (including PDF output, print preview, donation confirmation and print-folder intake) and a standalone installer installation test passed. A live end-to-end upgrade on a user's PC has not been tested. Microsoft Store certification and publication are separate; this GitHub release has not been submitted to the Store.
 
 ## License
 
