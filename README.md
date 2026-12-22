@@ -4,6 +4,14 @@
 
 PDFEditorHE is a multilingual Windows desktop PDF editor. View and annotate documents, rearrange pages, create QR codes, convert PDF to Word, compare versions, compress files, measure distances, extract images, and manage a searchable document library. Optional OneDrive and SharePoint connectivity requires the user's configuration and appropriate permissions.
 
+## Download / הורדה
+
+[**PDFEditorHE 4.0.2 for Windows (x64)**](https://github.com/OmerSulymany/PDFEditorHE/releases/tag/v4.0.2)
+
+- [Standalone Windows installer (EXE)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.2/PDFEditorHE_4.0.2.0_x64_Setup.exe) — unsigned.
+- [Microsoft Store submission package (MSIX)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.2/PDFEditorHE_4.0.2.0_x64.msix) — unsigned, intended for Store submission.
+- [SHA-256 checksums](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.2/SHA256SUMS.txt).
+
 ## What is in this repository
 
 - [Application source](source/) (Python / Qt).
@@ -21,7 +29,7 @@ PDFEditorHE is a multilingual Windows desktop PDF editor. View and annotate docu
 
 ## Release status
 
-Version 4.0.1 is a Store release candidate. Source is public; a Store-registered package identity, Windows installation/certification tests, and confirmation of third-party distribution obligations are pending. It has not yet been published on Microsoft Store.
+Version 4.0.2 is available on GitHub. Windows runtime smoke tests passed; full end-user installation has not been tested. Microsoft Store certification and publication are separate; this GitHub release has not been submitted to the Store.
 
 ## License
 
