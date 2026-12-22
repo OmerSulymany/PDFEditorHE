@@ -3,7 +3,7 @@ param(
     [string]$Publisher,
     [string]$PublisherDisplayName,
     [string]$DisplayName = 'PDFEditorHE',
-    [string]$Version = '4.0.1.0',
+    [string]$Version = '4.0.2.0',
     [switch]$SmokeOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -82,6 +82,16 @@ try {
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path 'PDFEditorHE.exe')) { throw 'Launcher build failed.' }
 } finally { Pop-Location }
 Remove-Item (Join-Path $payload 'Launcher.nsi')
+# Build a standalone per-user setup for testing outside Microsoft Store.
+$out = Join-Path $root 'dist'
+New-Item -ItemType Directory -Path $out -Force | Out-Null
+$setup = Join-Path $out "PDFEditorHE_${Version}_x64_Setup.exe"
+Push-Location (Join-Path $root 'source')
+try {
+    & $nsis "/DPAYLOAD=$payload" "/DOUTPUT=$setup" "/DVERSION=$Version" 'Installer.nsi'
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setup)) { throw 'Standalone installer build failed.' }
+} finally { Pop-Location }
+Get-FileHash -Path $setup -Algorithm SHA256
 $assets = Join-Path $payload 'Assets'
 New-Item -ItemType Directory -Path $assets -Force | Out-Null
 Copy-Item (Join-Path $root 'assets\*.png') $assets -Force

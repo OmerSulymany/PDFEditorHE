@@ -6,6 +6,8 @@ pdf_core.py - לוגיקת עריכת PDF (ללא ממשק גרפי)
 import os
 import re
 import html
+import math
+from urllib.parse import urlsplit
 import pymupdf as fitz
 from i18n import T
 
@@ -312,6 +314,106 @@ class PdfDocument:
 
     def render_page(self, pno: int, zoom: float = 1.5):
         return self.doc[pno].get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False, annots=True)
+
+    # ---------- interactive links ----------
+    @staticmethod
+    def _safe_web_url(value):
+        """Only allow web links and mail composition; never launch local files or code."""
+        if not isinstance(value, str):
+            return None
+        value = value.strip()
+        if not value or any(ord(c) < 32 or ord(c) == 127 for c in value):
+            return None
+        if value.lower().startswith("www."):
+            value = "https://" + value
+        try:
+            parts = urlsplit(value)
+            if parts.scheme.lower() in ("http", "https") and parts.hostname:
+                return value
+            if parts.scheme.lower() == "mailto" and parts.path:
+                return value
+        except ValueError:
+            pass
+        return None
+
+    def links_on_page(self, pno):
+        """Clickable rectangles in rendered-page coordinates, including rotation."""
+        page = self.doc[pno]
+        result = []
+        try:
+            annotations = page.get_links()
+        except Exception:
+            annotations = []
+        for link in annotations:
+            try:
+                rect = fitz.Rect(link["from"])
+                if rect.is_empty or not all(math.isfinite(v) for v in rect):
+                    continue
+                kind = link.get("kind")
+                item = {"rect": rect, "kind": "blocked"}
+                if kind == fitz.LINK_URI:
+                    url = self._safe_web_url(link.get("uri"))
+                    if url:
+                        item.update(kind="web", url=url)
+                elif kind == fitz.LINK_GOTO:
+                    target = link.get("page", -1)
+                    if isinstance(target, int) and 0 <= target < self.page_count:
+                        # get_links() already applies the target page rotation.
+                        point = link.get("to")
+                        try:
+                            point = (float(point.x), float(point.y))
+                            if not all(math.isfinite(v) for v in point):
+                                point = None
+                        except (AttributeError, TypeError, ValueError):
+                            point = None
+                        item.update(kind="page", page=target, point=point)
+                elif kind == fitz.LINK_NAMED:
+                    name = link.get("nameddest") or link.get("name")
+                    names = self.doc.resolve_names() if name else {}
+                    dest = names.get(name, {})
+                    target = dest.get("page", -1)
+                    if 0 <= target < self.page_count:
+                        point = None
+                        if dest.get("to") is not None:
+                            # resolve_names() returns PDF (bottom-left) coordinates.
+                            pg = self.doc[target]
+                            pt = fitz.Point(dest["to"]) * pg.transformation_matrix * pg.rotation_matrix
+                            if math.isfinite(pt.x) and math.isfinite(pt.y):
+                                point = (pt.x, pt.y)
+                        item.update(kind="page", page=target, point=point)
+                    elif name in ("FirstPage", "LastPage", "NextPage", "PrevPage"):
+                        target = {"FirstPage": 0, "LastPage": self.page_count - 1,
+                                  "NextPage": pno + 1, "PrevPage": pno - 1}[name]
+                        if 0 <= target < self.page_count:
+                            item.update(kind="page", page=target, point=None)
+                # Preserve unsupported annotations so inferred URLs cannot bypass them.
+                result.append(item)
+            except (ValueError, TypeError, KeyError, AttributeError, RuntimeError):
+                continue
+
+        # Plain visible web addresses and email addresses without annotations.
+        # Text extraction is in unrotated coordinates, unlike get_links().
+        pattern = re.compile(r"""(?:https?://|www\.)[^\s<>"'()\[\]{}]+|[\w.+-]+@[\w-]+\.[\w.-]+""", re.I)
+        try:
+            words = page.get_text("words")
+        except Exception:
+            words = []
+        for word in words:
+            text = word[4]
+            match = pattern.search(text)
+            if not match:
+                continue
+            value = match.group(0).rstrip(".,;:!?")
+            if not value.lower().startswith(("http://", "https://", "www.")):
+                value = "mailto:" + value
+            url = self._safe_web_url(value)
+            if not url:
+                continue
+            rect = to_view_rect(page, fitz.Rect(word[:4]))
+            if rect.is_empty or any(rect.intersects(item["rect"]) for item in result):
+                continue
+            result.append({"rect": rect, "kind": "web", "url": url})
+        return result
 
     # ---------- טקסט ----------
     def spans_on_page(self, pno: int):

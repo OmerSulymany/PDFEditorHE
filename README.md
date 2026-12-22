@@ -28,3 +28,7 @@ Version 4.0.1 is a Store release candidate. Source is public; a Store-registered
 Project source: GNU AGPL-3.0-only. See [LICENSE](LICENSE). Third-party libraries and assets retain their applicable separate licenses. See the [notices](source/THIRD-PARTY-NOTICES.md).
 
 Do not include personal documents, access tokens or organization credentials in public issue reports.
+
+## Version 4.0.2
+
+In the hand/view mode, click annotated internal PDF links (including exact destinations), web links and visible web/email addresses. A pointing-hand cursor identifies clickable areas. Dragging still pans or swipes; editing tools still edit. Local file launches, scripts and unsupported protocols are not executed.

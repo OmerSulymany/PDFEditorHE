@@ -22,9 +22,9 @@ import tools
 import tools_ui
 
 from PySide6.QtCore import (Qt, QRect, QRectF, QPointF, QPoint, Signal, Slot, QThread, QObject, QSize, QTimer,
-                            QEvent, QProcess, QTranslator, QLibraryInfo, QLocale)
+                            QEvent, QProcess, QTranslator, QLibraryInfo, QLocale, QUrl)
 from PySide6.QtGui import (QAction, QActionGroup, QImage, QPixmap, QColor, QPen, QBrush, QIcon, QKeySequence,
-                           QPainter, QFont, QGuiApplication, QPolygonF)
+                           QPainter, QFont, QGuiApplication, QPolygonF, QDesktopServices)
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QGraphicsView, QGraphicsScene, QGraphicsPixmapItem, QGraphicsRectItem,
     QFileDialog, QMessageBox, QInputDialog, QDialog, QVBoxLayout, QHBoxLayout, QFormLayout,
@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QTreeWidget, QTreeWidgetItem, QTreeWidgetItemIterator, QHeaderView, QAbstractButton)
 
 APP_NAME_KEY = "עורך PDF עברי"
-APP_VERSION = "4.0"
+APP_VERSION = "4.0.2"
 GAP = 16
 MARGIN = 32
 FRAME = 5      # עובי מסגרת השינוי-גודל בחלון בסגנון macOS
@@ -711,6 +711,7 @@ class PageView(QGraphicsView):
     nav = Signal(str)
     visible_page_changed = Signal(int)
     measure_done = Signal(int, object, str)
+    link_activated = Signal(object)
 
     def __init__(self, win):
         super().__init__()
@@ -733,6 +734,8 @@ class PageView(QGraphicsView):
         self.continuous = True
         self.pix_provider = None
         self.span_provider = None
+        self.link_provider = None
+        self._link_press = None
         self.places = {}
         self.page_items = {}
         self.overlay_items = {}
@@ -761,6 +764,8 @@ class PageView(QGraphicsView):
         self.places, self.page_items, self.overlay_items, self.hit_items = {}, {}, {}, []
         self.hover_item = self.band_item = None
         self._drag = None
+        self._link_press = None
+        self.setToolTip("")
         self.measure = None
         self.measure_items = []
 
@@ -859,7 +864,7 @@ class PageView(QGraphicsView):
         p, r = min(cand, key=lambda pr: (pr[1].top(), pr[1].left()))
         return p, (top - r.top()) / self.zoom
 
-    def scroll_to(self, p, y_local=None, margin=16):
+    def scroll_to(self, p, y_local=None, margin=16, x_local=None):
         r = self.places.get(p)
         if r is None:
             return
@@ -870,6 +875,12 @@ class PageView(QGraphicsView):
         vis = self._visible_rect()
         if r.left() > vis.right() or r.right() < vis.left():
             self.centerOn(r.center().x(), self.mapToScene(self.viewport().rect().center()).y())
+        if x_local is not None:
+            target_x = r.left() + x_local * self.zoom
+            vis = self._visible_rect()
+            if not vis.left() <= target_x <= vis.right():
+                hs = self.horizontalScrollBar()
+                hs.setValue(hs.value() + round(target_x - vis.left() - margin))
         self._on_scroll()
 
     def _add_frames(self, p):
@@ -1004,6 +1015,8 @@ class PageView(QGraphicsView):
         if mode != self.mode:
             self.cancel_measure()
         self.mode = mode
+        self._link_press = None
+        self.setToolTip("")
         pan = mode == "select" and (self.drag_mode == "pan" or self.continuous)
         self.setDragMode(QGraphicsView.ScrollHandDrag if pan else QGraphicsView.NoDrag)
         self._apply_cursor()
@@ -1075,6 +1088,34 @@ class PageView(QGraphicsView):
                 return p, s
         return None
 
+    def _link_under(self, sp):
+        hit = self.hit(sp)
+        if hit is None or not self.link_provider:
+            return None
+        p, x, y = hit
+        for link in self.link_provider(p):
+            r = link["rect"]
+            if r.x0 <= x <= r.x1 and r.y0 <= y <= r.y1:
+                return p, link
+        return None
+
+    def _link_hover(self, sp):
+        hit = self._link_under(sp)
+        if not hit:
+            self.setToolTip("")
+            self._apply_cursor()
+            return
+        link = hit[1]
+        self.viewport().setCursor(Qt.PointingHandCursor)
+        # Display a localized hint without interpreting document-provided HTML.
+        if link["kind"] == "page":
+            hint = T("עבור לעמוד {n}", n=link["page"] + 1)
+        elif link["kind"] == "web":
+            hint = T("פתח קישור")
+        else:
+            hint = T("סוג קישור זה אינו נתמך מטעמי אבטחה")
+        self.setToolTip(hint)
+
     def _start_pan(self, ev):
         self._pan_last = ev.position()
         self.viewport().setCursor(Qt.ClosedHandCursor)
@@ -1103,6 +1144,11 @@ class PageView(QGraphicsView):
             return super().mousePressEvent(ev)
         sp = self.mapToScene(ev.position().toPoint())
         if self.mode == "select":
+            link = self._link_under(sp)
+            if link:
+                self._link_press = {"hit": link, "start": QPointF(ev.position())}
+                ev.accept()
+                return
             if self.drag_mode == "swipe" and not self.continuous:
                 self._swipe = {"start": ev.position(), "off": QPointF(0, 0)}
                 self.viewport().setCursor(Qt.ClosedHandCursor)
@@ -1174,6 +1220,18 @@ class PageView(QGraphicsView):
     def mouseMoveEvent(self, ev):
         if self.win.isFullScreen():
             self.win._fs_mouse(ev.position().y())
+        if self._link_press is not None:
+            press = self._link_press
+            delta = ev.position() - press["start"]
+            if abs(delta.x()) + abs(delta.y()) < QApplication.startDragDistance():
+                return
+            # Dragging from a hyperlink still pans or swipes; never launches the link.
+            self._link_press = None
+            if self.drag_mode == "swipe" and not self.continuous:
+                self._swipe = {"start": press["start"], "off": QPointF(0, 0)}
+            else:
+                self._pan_last = press["start"]
+            self.viewport().setCursor(Qt.ClosedHandCursor)
         if self._pan_last is not None:
             d = ev.position() - self._pan_last
             self._pan_last = ev.position()
@@ -1244,8 +1302,27 @@ class PageView(QGraphicsView):
                 self.setToolTip("")
             self._apply_cursor(over_span=bool(hit))
         super().mouseMoveEvent(ev)
+        if self.mode == "select" and not self._space and not ev.buttons():
+            self._link_hover(sp)
+
+    def leaveEvent(self, ev):
+        if self.mode == "select":
+            self.setToolTip("")
+            if not self._pan_last and not self._swipe:
+                self._apply_cursor()
+        super().leaveEvent(ev)
 
     def mouseReleaseEvent(self, ev):
+        if self._link_press is not None and ev.button() == Qt.LeftButton:
+            press, self._link_press = self._link_press, None
+            delta = ev.position() - press["start"]
+            hit = self._link_under(self.mapToScene(ev.position().toPoint()))
+            if (abs(delta.x()) + abs(delta.y()) < QApplication.startDragDistance()
+                    and hit is not None and hit == press["hit"]):
+                self.link_activated.emit(hit[1])
+            self._apply_cursor()
+            ev.accept()
+            return
         if self._pan_last is not None and ev.button() in (Qt.MiddleButton, Qt.LeftButton):
             self._pan_last = None
             self._apply_cursor()
@@ -1684,6 +1761,7 @@ class MainWindow(QMainWindow):
         self._zoom_pending = None
         self._pix_cache = OrderedDict()
         self._span_cache = {}
+        self._link_cache = OrderedDict()
         self._fs = None
         self._fs_reveal = False
         self._restarting = False
@@ -1726,6 +1804,8 @@ class MainWindow(QMainWindow):
         self.view.drag_mode = cloud.get_pref("drag_mode", "pan")
         self.view.pix_provider = self._page_pixmap
         self.view.span_provider = self._page_spans
+        self.view.link_provider = self._page_links
+        self.view.link_activated.connect(self.follow_link)
         self.view.clicked.connect(self.on_click)
         self.view.area_selected.connect(self.on_area)
         self.view.span_moved.connect(self.on_span_moved)
@@ -3016,12 +3096,24 @@ class MainWindow(QMainWindow):
             self._span_cache[p] = s
         return s
 
+    def _page_links(self, p):
+        # Only compute links for pages the user actually points at.
+        key = (id(self.pdf.doc), p)
+        if key not in self._link_cache:
+            self._link_cache[key] = self.pdf.links_on_page(p)
+            while len(self._link_cache) > 40:
+                self._link_cache.popitem(last=False)
+        else:
+            self._link_cache.move_to_end(key)
+        return self._link_cache[key]
+
     def refresh(self, all_thumbs=False, changed=None, keep_anchor=True):
         if not self.pdf.doc:
             return
         self.cur = max(0, min(self.cur, self.pdf.page_count - 1))
         self._pix_cache.clear()
         self._span_cache.clear()
+        self._link_cache.clear()
         self.relayout(keep_anchor=keep_anchor)
         if all_thumbs or self.thumbs.count() != self.pdf.page_count:
             self._build_thumbs()
@@ -3098,6 +3190,30 @@ class MainWindow(QMainWindow):
         self._update_page_ui()
         if self.isFullScreen() and not self._continuous():
             self.page_toast.show_text(f"{i + 1} / {self.pdf.page_count}", 1200, bottom=True)
+
+    def follow_link(self, link):
+        if link["kind"] == "page":
+            p = link["page"]
+            if not self.pdf.doc or not (0 <= p < self.pdf.page_count):
+                return
+            self.goto_page(p)
+            point = link.get("point")
+            if point is not None:
+                rect = self.pdf.doc[p].rect
+                x = max(0.0, min(point[0], rect.width))
+                y = max(0.0, min(point[1], rect.height))
+                self.view.scroll_to(p, y, margin=12, x_local=x)
+                self.cur = p
+                self._update_page_ui()
+            return
+        if link["kind"] == "web":
+            value = self.pdf._safe_web_url(link.get("url"))
+            url = QUrl(value or "", QUrl.StrictMode)
+            if value and url.isValid() and QDesktopServices.openUrl(url):
+                return
+            self.status.showMessage(T("לא ניתן לפתוח את הקישור"), 5000)
+            return
+        self.status.showMessage(T("סוג קישור זה אינו נתמך מטעמי אבטחה"), 5000)
 
     def flip(self, d, from_edge=False):
         if not self.pdf.doc:

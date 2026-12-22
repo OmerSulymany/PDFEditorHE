@@ -1,6 +1,7 @@
 """Smoke test for the embedded Windows release. Uses only generated sample data."""
 import os
 import tempfile
+import sys
 from pathlib import Path
 
 import pymupdf, segno, pdf2docx, msal, docx, numpy, cv2
@@ -10,6 +11,8 @@ import win32crypt
 import app
 import tools
 import cloud
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from LinkSmokeTest import run_link_tests
 
 # Actual Windows DPAPI round trip, with synthetic data.
 data = b"PDFEditorHE synthetic token test"
@@ -46,5 +49,6 @@ with tempfile.TemporaryDirectory() as temp:
     win.load(path=str(path))
     gui.processEvents()
     assert win.pdf.page_count == 1
+    run_link_tests(gui, win, temp)
     win.close()
 print("Windows smoke test passed: runtime imports, PDF viewer, PDF-to-Word, QR, compression and DPAPI.")
