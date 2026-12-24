@@ -6,11 +6,11 @@ PDFEditorHE is a multilingual Windows desktop PDF editor. View and annotate docu
 
 ## Download / הורדה
 
-[**PDFEditorHE 4.0.4 for Windows (x64)**](https://github.com/OmerSulymany/PDFEditorHE/releases/tag/v4.0.4)
+[**PDFEditorHE 4.1.0 for Windows (x64)**](https://github.com/OmerSulymany/PDFEditorHE/releases/tag/v4.1.0)
 
-- [Standalone Windows installer (EXE)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.4/PDFEditorHE_4.0.4.0_x64_Setup.exe) — unsigned.
-- [Microsoft Store submission package (MSIX)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.4/PDFEditorHE_4.0.4.0_x64.msix) — unsigned, intended for Store submission.
-- [SHA-256 checksums](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.4/SHA256SUMS.txt).
+- [Standalone Windows installer (EXE)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.1.0/PDFEditorHE_4.1.0.0_x64_Setup.exe) — unsigned.
+- [Microsoft Store submission package (MSIX)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.1.0/PDFEditorHE_4.1.0.0_x64.msix) — unsigned, intended for Store submission.
+- [SHA-256 checksums](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.1.0/SHA256SUMS.txt).
 
 ## Signatures and booklet printing / חתימות והדפסת חוברות
 
@@ -38,7 +38,7 @@ Use **Ctrl+Alt+S** for visual signatures and stamps. Use **Ctrl+P** to print or 
 
 ## Release status
 
-Version 4.0.4 is available on GitHub. Windows runtime smoke tests (including PDF output, print preview, donation confirmation and print-folder intake) and a standalone installer installation test passed. A live end-to-end upgrade on a user's PC has not been tested. Microsoft Store certification and publication are separate; this GitHub release has not been submitted to the Store.
+Version 4.1.0 is available on GitHub. The Windows installer, DPAPI signature vault, PDF export, sheet order and print-to-file tests passed. Physical printers and paper feed direction have not been tested. A live end-to-end upgrade on a user's PC has not been tested. Microsoft Store certification and publication are separate; this GitHub release has not been submitted to the Store.
 
 ## License
 
