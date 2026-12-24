@@ -12,6 +12,15 @@ PDFEditorHE is a multilingual Windows desktop PDF editor. View and annotate docu
 - [Microsoft Store submission package (MSIX)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.4/PDFEditorHE_4.0.4.0_x64.msix) — unsigned, intended for Store submission.
 - [SHA-256 checksums](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.0.4/SHA256SUMS.txt).
 
+## Signatures and booklet printing / חתימות והדפסת חוברות
+
+[מדריך שימוש בעברית עם צילומי מסך · 4.1 guide and screenshots](GUIDE-4.1.md)
+
+- פתחו מסמך ולחצו **Ctrl+Alt+S** ליצירה או להוספה של חתימה או חותמת שמורה.
+- לחצו **Ctrl+P** ובחרו **חוברת** ו**כריכה מימין** להדפסת חוברת בעברית. בדקו את כיוון הדפים בעזרת **דף ניסיון לקיפול**.
+
+Use **Ctrl+Alt+S** for visual signatures and stamps. Use **Ctrl+P** to print or export a booklet, select paper and margins, arrange multiple pages per sheet, choose a region, tile a poster, or print several PDFs. Direct PDF export preserves searchable source text where available, except when exporting a selected area. Visual signatures do not provide digital certification.
+
 ## What is in this repository
 
 - [Application source](source/) (Python / Qt).
