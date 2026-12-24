@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from LinkSmokeTest import run_link_tests
 from UpdateSmokeTest import run_update_tests
 from PrintSmokeTest import run_print_tests
+from Edition410Test import run_410_tests
 
 # Actual Windows DPAPI round trip, with synthetic data.
 data = b"PDFEditorHE synthetic token test"
@@ -54,5 +55,6 @@ with tempfile.TemporaryDirectory() as temp:
     run_link_tests(gui, win, temp)
     run_update_tests(gui, win)
     run_print_tests(gui, win, temp)
+    run_410_tests(gui, win, temp)
     win.close()
 print("Windows smoke test passed: runtime imports, PDF viewer, PDF-to-Word, QR, compression and DPAPI.")

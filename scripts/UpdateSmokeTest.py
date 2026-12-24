@@ -81,7 +81,7 @@ def run_update_tests(gui=None, win=None):
                     break
                 QTest.qWait(10)
             assert check.call_count == 1 and info.call_count == 1 and win.a_update.isEnabled()
-            assert app.APP_VERSION == '4.0.4'
+            assert app.APP_VERSION == '4.1.0'
         if updates.sys.platform == 'win32':
             with patch.object(updates, 'is_packaged', return_value=False), \
                  patch.object(updates, 'check_for_update', return_value=release), \

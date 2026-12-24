@@ -6,7 +6,7 @@
 </head>
 <body><main>
 <h1>מדיניות פרטיות — PDFEditorHE</h1>
-<p>גרסה: 4.0.4 · עודכן: 22 בדצמבר 2026</p>
+<p>גרסה: 4.1.0 · עודכן: 24 בדצמבר 2026</p>
 <h2>עיבוד מסמכים</h2>
 <p>פתיחה, עריכה, המרה, השוואה, דחיסה ויצירת קודי QR מבוצעות במחשב שלך. התוכנה אינה שולחת את המסמכים לשרת של מפתח התוכנה לצורך עיבוד. ניתן להשתמש בפונקציות המקומיות ללא חשבון ענן.</p>
 <h2>מידע שנשמר במחשב</h2>
@@ -16,6 +16,8 @@
 <p>בעת התחברות, פרטי הזיהוי נמסרים לשירות ההתחברות של Microsoft ולא למפתח התוכנה. בחבילת Windows זו, מטמון אסימוני ההתחברות נשמר בהצפנת DPAPI של Windows עבור המשתמש הנוכחי, כאשר ניתן לבצע את ההצפנה; אחרת המטמון נשמר בזיכרון בלבד במהלך ההפעלה.</p>
 <h2>בדיקת עדכונים</h2>
 <p>בגרסת ההתקנה העצמאית, לחיצה על בדיקת עדכונים שולחת בקשת HTTPS ל-GitHub לקבלת פרטי הגרסה הציבורית והורדת קובץ התקנה אם אישרת. GitHub עשוי לקבל את כתובת ה-IP ונתוני החיבור הרגילים; לא נשלחים מסמכים, פרטי חשבון או תוכן מקומי. בגרסת Microsoft Store העדכון מתבצע דרך החנות. אין בדיקה אוטומטית ברקע.</p>
+<h2>חתימות ופרופילי הדפסה</h2>
+<p>ציור, ייבוא והצבת חתימות וחותמות מתבצעים במחשב. שמירה במאגר היא בחירה מפורשת. התבניות והשמות נשמרים בקובץ <bdi>%LOCALAPPDATA%\PDFEditorHE\signatures.dat</bdi> המוגן באמצעות Windows DPAPI בחשבון המשתמש. ניתן להוסיף סיסמה למאגר. אין אפשרות לשחזר סיסמה שנשכחה. אפשר למחוק כל תבנית בלשונית החתימות השמורות. המאגר עשוי להישאר במחשב לאחר הסרת התוכנה. חתימה שכבר הוצבה היא תמונה במסמך וניתנת להעתקה. מחיקת התבנית לא תסיר אותה מקבצים. פרופילי הדפסה נשמרים בהגדרות המקומיות ללא נתיבי הקבצים, כותרת השער, סימן המים או טווח העמודים. הדפסה מעבירה את הפלט למערכת ההדפסה ולמדפסת שנבחרה.</p>
 <h2>תרומות והדפסה</h2>
 <p>בחירה בכפתור התרומה ואישור פתיחת PayPal יפתחו את אתר PayPal בדפדפן. התרומה וולונטרית, אינה מזכה בתכונות נוספות, ומעובדת בידי PayPal לפי מדיניותה. התוכנה אינה אוספת פרטי תשלום. אפשר להפעיל זיהוי מקומי של קובצי PDF חדשים בתיקיית ההדפסות בעת שהיישום פתוח. אין העלאת קבצים במסגרת פעולה זו. במהדורה העצמאית אפשר להוסיף תור מדפסת באמצעות Windows באישור מנהל, ללא שינוי מדפסת ברירת המחדל.</p>
 <h2>שליטה ומחיקה</h2>
@@ -24,7 +26,7 @@
 <p>לא מצאנו בקוד הנוכחי מנגנון פרסום, ניתוח שימוש או העלאה אוטומטית לשרת של המפתח. שירותים חיצוניים עשויים לתעד שימוש לפי מדיניותם. לשאלות בנוגע לפרטיות, פנה לכתובת התמיכה של המפרסם שתופיע ברשומת PDFEditorHE בחנות Microsoft.</p>
 <section class="en" lang="en">
 <h1>Privacy policy — PDFEditorHE</h1>
-<p>Version 4.0.4 · Updated December 22, 2026</p>
+<p>Version 4.1.0 · Updated December 24, 2026</p>
 <h2>Document processing</h2>
 <p>PDF viewing, editing, conversion, comparison, compression and QR creation take place on your computer. The app does not send your documents to a developer-operated processing server. The local features do not require a cloud account.</p>
 <h2>Local data</h2>
@@ -34,6 +36,8 @@
 <p>Microsoft sign-in credentials are provided to Microsoft's authentication service, not to the app developer. In this Windows release, the sign-in token cache is protected by Windows DPAPI for the current user when encryption is available; otherwise it remains in memory for the session.</p>
 <h2>Update checks</h2>
 <p>In the standalone edition, clicking Check for updates sends an HTTPS request to GitHub for public release metadata and, if approved, downloads an installer. GitHub may receive your IP address and standard connection information; no documents, account details or local content are sent. The Microsoft Store edition uses Store updates. There are no automatic background update checks.</p>
+<h2>Signatures and print profiles</h2>
+<p>Drawing, importing and placing visual signatures and stamps runs locally. Only templates explicitly saved to the library, including their names, are stored in %LOCALAPPDATA%\PDFEditorHE\signatures.dat under Windows user-account protection (DPAPI). An optional additional library password cannot be recovered if forgotten. Templates can be deleted in the Saved tab. Uninstalling may leave the library in place. A signature placed in a document is an image that can be copied. Removing a template does not remove it from existing files. Print profiles store local settings without document paths, cover titles, watermarks or page ranges. Printing sends output to the system print service and the selected printer.</p>
 <h2>Donations and printing</h2>
 <p>Choosing Donate and confirming opens PayPal in your browser. Donations are voluntary and unlock no features; PayPal processes payment under its own privacy policy. The app collects no payment details. You may enable local detection of new PDF files in the print folder while the app is open. This does not upload files. In the standalone edition, you can optionally add a Windows printer queue with administrator approval, without changing your default printer.</p>
 <h2>Your controls</h2>

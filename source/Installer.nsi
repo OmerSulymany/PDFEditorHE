@@ -7,7 +7,7 @@ Unicode true
   !error "OUTPUT must be set"
 !endif
 !ifndef VERSION
-  !define VERSION "4.0.4.0"
+  !define VERSION "4.1.0.0"
 !endif
 Name "PDFEditorHE"
 OutFile "${OUTPUT}"
@@ -70,6 +70,9 @@ Section "Uninstall"
   Delete "$INSTDIR\tools_ui.py"
   Delete "$INSTDIR\updates.py"
   Delete "$INSTDIR\printing.py"
+  Delete "$INSTDIR\print_layout.py"
+  Delete "$INSTDIR\signatures.py"
+  Delete "$INSTDIR\page_canvas.py"
   Delete "$INSTDIR\external_print.py"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\LICENSE"

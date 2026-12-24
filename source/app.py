@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QTreeWidget, QTreeWidgetItem, QTreeWidgetItemIterator, QHeaderView, QAbstractButton, QSizeGrip)
 
 APP_NAME_KEY = "עורך PDF עברי"
-APP_VERSION = "4.0.4"
+APP_VERSION = "4.1.0"
 GAP = 16
 MARGIN = 32
 PRINT_RECEIVED = "--print-received" in sys.argv
@@ -2242,6 +2242,10 @@ class MainWindow(QMainWindow):
         self.a_find = self._act(T("חיפוש והחלפה..."), self.find_replace, "Ctrl+F")
         e.addAction(self.a_find)
         e.addSeparator()
+        from print_layout import tr
+        self.a_sign = self._act(tr("חתימות וחותמות...", "Signatures and stamps..."), self.add_signature, "Ctrl+Alt+S")
+        e.addAction(self.a_sign)
+        e.addSeparator()
         self.mode_actions = {}
         grp = QActionGroup(self)
         grp.setExclusive(True)
@@ -2412,6 +2416,7 @@ class MainWindow(QMainWindow):
         tb.addWidget(self.cloud_btn)
         tb.addAction(ia("save", self.a_save, T("שמור")))
         tb.addAction(ia("print", self.a_preview, T("תצוגה מקדימה לפני הדפסה")))
+        tb.addAction(ia("signature", self.a_sign, self.a_sign.text()))
         self.a_lock_tb = self._act(T("נעילה"), self.lock_clicked)
         tb.addAction(self.a_lock_tb)
         tb.addSeparator()
@@ -2542,7 +2547,7 @@ class MainWindow(QMainWindow):
 
     def _update_enabled(self):
         has = self.pdf.doc is not None
-        for a in (self.a_save, self.a_saveas, self.a_save_cloud, self.a_word, self.a_print, self.a_preview, self.a_undo,
+        for a in (self.a_save, self.a_saveas, self.a_save_cloud, self.a_word, self.a_print, self.a_preview, self.a_sign, self.a_undo,
                   self.a_redo, self.a_find, self.a_rot, self.a_rotl, self.a_del, self.a_ins, self.a_merge,
                   self.a_zoom_in, self.a_zoom_out, self.a_sidebar, self.a_bm_add, self.a_bm_show,
                   self.a_lock, self.a_lock_tb, self.a_first, self.a_last, self.a_next, self.a_prev,
@@ -3132,13 +3137,29 @@ class MainWindow(QMainWindow):
             self.pdf.extract_pages(pages, path)
             self.status.showMessage(T("נשמר ✔"), 3000)
 
+    def add_signature(self):
+        if not self.pdf.doc:
+            return
+        from signatures import SignatureDialog
+        index = self.cur
+        dialog = SignatureDialog(self, self.pdf, index)
+        try:
+            if dialog.exec() == QDialog.Accepted:
+                self.refresh(changed=[index])
+                self.set_mode("select")
+        finally:
+            dialog.deleteLater()
+
     def print_doc(self):
         if not self.pdf.doc:
             return
         try:
             from printing import PrintPreviewDialog
             dlg = PrintPreviewDialog(self, self.pdf, self.cur)
-            dlg.exec()
+            try:
+                dlg.exec()
+            finally:
+                dlg.deleteLater()
         except ImportError:
             QMessageBox.warning(self, app_name(), T("רכיב ההדפסה אינו זמין"))
         except Exception:

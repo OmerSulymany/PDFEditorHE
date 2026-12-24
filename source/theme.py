@@ -62,6 +62,7 @@ def pick_font_family(lang="he"):
 
 _P = 'fill="none" stroke="{c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'
 ICONS = {
+    "signature": f'<path {_P} d="M3 18c3-2 9-10 7-14-2-4-6 8-4 12 1 3 4-2 5-3l1 3c2-4 4 0 8-3M3 21h18"/>',
     "print": f'<path {_P} d="M6 9V3h12v6M6 17H4V9h16v8h-2M6 14h12v7H6zM17 12h1"/>',
     "update": f'<path {_P} d="M20 11a8 8 0 1 0-2.3 6.6M20 5v6h-6M4 13a8 8 0 0 0 13.7 5.6"/>',
     "open": f'<path {_P} d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8h-7.6l-1.8-2.3A1.5 1.5 0 0 0 8.9 5H4.5A1.5 1.5 0 0 0 3 6.5z"/>',

@@ -1,0 +1,76 @@
+name: Build and publish PDFEditorHE 4.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-4.1.0.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+          architecture: x64
+      - name: Build and smoke-test Windows release
+        shell: pwsh
+        run: |
+          ./scripts/Build-SourceMSIX.ps1 -Version '4.1.0.0' -PackageName 'OmerSul.PDFEditorHE-PDFEditor' -Publisher 'CN=9A3BCAA3-850B-4E03-B5B2-10760D43A5A0' -PublisherDisplayName 'OmerSul' -DisplayName 'PDFEditorHE - PDF Editor'
+      - name: Verify standalone setup installs new features
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'PDFEditorHE-test-install'
+          $setup = Resolve-Path 'dist/PDFEditorHE_4.1.0.0_x64_Setup.exe'
+          $p = Start-Process -FilePath $setup -ArgumentList @('/S', "/D=$target") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
+          foreach ($f in @('updates.py','printing.py','external_print.py','print_layout.py','page_canvas.py','signatures.py')) { if (!(Test-Path (Join-Path $target $f))) { throw "Missing installed module: $f" } }
+          $v = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFEditorHE').DisplayVersion
+          if ($v -ne '4.1.0.0') { throw 'Installed version mismatch' }
+          & (Join-Path $target 'runtime\python.exe') -c "import app, updates, printing, external_print, signatures, print_layout, page_canvas; assert app.APP_VERSION == '4.1.0'; assert not updates.is_packaged(); print('Installed app and 4.1.0 modules OK')"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed updater test failed' }
+      - name: Upload verified Windows packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDFEditorHE-4.1.0-Windows
+          path: dist/PDFEditorHE_4.1.0.0_x64*
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PDFEditorHE-4.1.0-Windows
+          path: release
+      - name: Prepare checksums
+        working-directory: release
+        run: sha256sum PDFEditorHE_4.1.0.0_x64_Setup.exe PDFEditorHE_4.1.0.0_x64.msix > SHA256SUMS.txt
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          if gh release view v4.1.0 >/dev/null 2>&1; then
+            echo 'Release v4.1.0 already exists; leaving it untouched.'
+            exit 0
+          fi
+          cat > release-notes.md <<'EOF'
+          ## PDFEditorHE 4.1.0 — חתימות והדפסת חוברות
+          - לחתימות וחותמות, פתחו מסמך ולחצו Ctrl+Alt+S. ניתן לצייר או לייבא תמונה, להציב אותה בעמוד ולשמור תבניות במאגר מוצפן במחשב.
+          - להדפסת חוברת בעברית לחצו Ctrl+P ובחרו חוברת וכריכה מימין. מומלץ לבדוק תחילה דף ניסיון לקיפול.
+          - Visual signatures with drawing, image import, background removal, custom colors, optional date, resizing and rotation. Windows DPAPI protects saved templates. An optional library password adds protection. Embedded images are copyable and do not certify the document.
+          - Booklets in both binding directions, folded sections of 8/16/32 pages, title page, gutter, fold proof and manual duplex passes.
+          - Print ranges, 2/4/6/9/16-up, two identical copies, tiled posters, selected area, batch PDF files, independent margins, page numbers including Hebrew, grayscale, lighter ink, watermark and saved profiles.
+          - Export PDF directly to preserve vector content and searchable text where present. Selected-area output and native print jobs are rasterized. Confirm paper size and duplex in the printer dialog.
+          - Unsigned x64 Windows setup and unsigned MSIX for Store submission. Microsoft Store certification is separate.
+          EOF
+          gh release create v4.1.0 release/PDFEditorHE_4.1.0.0_x64_Setup.exe release/PDFEditorHE_4.1.0.0_x64.msix release/SHA256SUMS.txt --target "$SOURCE_COMMIT" --title 'PDFEditorHE 4.1.0 — Signatures and Hebrew booklets' --notes-file release-notes.md --latest
+          gh release view v4.1.0 --json tagName,url,assets --jq '{tagName,url,assets:[.assets[]|{name,size,url,digest}]}'

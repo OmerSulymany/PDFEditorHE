@@ -24,12 +24,13 @@ def run_print_tests(gui, win, temp):
     preview = PrintPreviewDialog(win, win.pdf, 0)
     preview.show()
     gui.processEvents()
-    assert not preview.preview_error and preview.preview.pageCount() == 1
+    assert not preview.preview_error and not preview.preview.image.isNull()
     preview.next.click()
     gui.processEvents()
     assert preview.page.value() == 2 and not preview.preview_error
     preview.orientation.setCurrentIndex(1)
-    assert preview.printer.pageLayout().orientation() == QPageLayout.Landscape
+    preview.refresh()
+    assert preview.opts["landscape"] and preview.preview.image.width() > preview.preview.image.height()
     assert not preview.preview_error
     preview.close()
     printer = QPrinter(QPrinter.HighResolution)
