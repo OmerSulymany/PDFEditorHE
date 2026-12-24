@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QTreeWidget, QTreeWidgetItem, QTreeWidgetItemIterator, QHeaderView, QAbstractButton, QSizeGrip)
 
 APP_NAME_KEY = "עורך PDF עברי"
-APP_VERSION = "4.1.0"
+APP_VERSION = "4.1.1"
 GAP = 16
 MARGIN = 32
 PRINT_RECEIVED = "--print-received" in sys.argv
@@ -1794,6 +1794,7 @@ class MainWindow(QMainWindow):
         self._restarting = False
         self._update_job = None
         self._update_prog = None
+        self._pending_update = None
         self.dark_pages = bool(cloud.get_pref("dark_pages", False))
         self.layout_mode = cloud.get_pref("layout_mode", "continuous")
         if self.layout_mode not in LAYOUTS:
@@ -4003,14 +4004,21 @@ class MainWindow(QMainWindow):
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes or not self.maybe_save():
             updates.discard_download(result)
             return
-        try:
-            os.startfile(str(result))
-        except OSError:
-            QMessageBox.warning(self, title, T("לא ניתן להפעיל את קובץ ההתקנה. ניתן להוריד אותו מדף הגרסאות ב-GitHub."))
+        # Never replace an installation underneath an active conversion or import.
+        if any(thread is not job and thread.isRunning() for thread in self.findChildren(QThread)):
+            updates.discard_download(result)
+            QMessageBox.information(self, title, T("המתן לסיום הפעולה הפעילה ובדוק שוב אם יש עדכון."))
+            return
+
+        # The UI owns the save prompt. Hand off only after a successful close
+        # and after the entire Qt event loop has returned, including modeless tools.
+        self._restarting = True
+        if not self.close():
+            self._restarting = False
             updates.discard_download(result)
             return
-        self._restarting = True
-        self.close()
+        self._pending_update = (release, result)
+        QApplication.instance().exit(0)
 
     def about(self):
         QMessageBox.about(self, app_name(), f"<b>{app_name()}</b> {APP_VERSION}<br><br>" + T(
@@ -4085,6 +4093,27 @@ def _fix_std_streams():
             sys.stderr = log
 
 
+def run_editor(gui, window):
+    while True:
+        code = gui.exec()
+        pending, window._pending_update = window._pending_update, None
+        if not pending:
+            return code
+        release, path = pending
+        try:
+            updates.open_installer(release, path)
+        except (OSError, updates.UpdateError):
+            # If Windows refuses the launch, restore this same editor session.
+            updates.discard_download(path)
+            window._restarting = False
+            window.show()
+            if not PRINT_RECEIVED and cloud.get_pref("watch_print_inbox", False):
+                window._set_print_watch(True, persist=False)
+            QMessageBox.warning(window, T("בדוק עדכונים"), T("לא ניתן להפעיל את קובץ ההתקנה. ניתן להוריד אותו מדף הגרסאות ב-GitHub."))
+            continue
+        return code
+
+
 def main():
     import multiprocessing
     multiprocessing.freeze_support()
@@ -4106,7 +4135,7 @@ def main():
     paths = [arg for arg in sys.argv[1:] if arg != "--print-received"]
     if paths and os.path.isfile(paths[0]):
         QTimer.singleShot(100, lambda: w.load(path=paths[0]))
-    sys.exit(app.exec())
+    sys.exit(run_editor(app, w))
 
 
 if __name__ == "__main__":

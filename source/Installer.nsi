@@ -1,5 +1,7 @@
-Unicode true
+﻿Unicode true
 !include "MUI2.nsh"
+!include "FileFunc.nsh"
+!include "LogicLib.nsh"
 !ifndef PAYLOAD
   !error "PAYLOAD must point to the prepared embedded runtime"
 !endif
@@ -7,7 +9,7 @@ Unicode true
   !error "OUTPUT must be set"
 !endif
 !ifndef VERSION
-  !define VERSION "4.1.0.0"
+  !define VERSION "4.1.1.0"
 !endif
 Name "PDFEditorHE"
 OutFile "${OUTPUT}"
@@ -25,10 +27,75 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "PDFEditorHE"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "$INSTDIR\PDFEditorHE.exe"
+!define MUI_FINISHPAGE_RUN_NOTCHECKED
+!insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+
+Function .onInit
+  ; Hold this handle until the process exits. Never terminate another editor.
+  System::Call 'kernel32::CreateMutexW(p 0, i 0, w "Local\PDFEditorHE.StandaloneSetup") p.r2 ?e'
+  Pop $3
+  IntCmp $3 183 duplicate
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/WAITPID=" $1
+  IfErrors finished
+  StrCmp $1 "" finished
+  ; SYNCHRONIZE only. Older installations do not pass a PID.
+  System::Call 'kernel32::OpenProcess(i 0x00100000, i 0, i r1) p.r2'
+  StrCmp $2 0 finished
+  System::Call 'kernel32::WaitForSingleObject(p r2, i 15000) i.r3'
+  System::Call 'kernel32::CloseHandle(p r2)'
+  Goto finished
+duplicate:
+  MessageBox MB_ICONINFORMATION|MB_OK "PDFEditorHE setup is already running." /SD IDOK
+  SetErrorLevel 1618
+  Quit
+finished:
+  ClearErrors
+FunctionEnd
+
+; Probe the selected installation without truncating or deleting anything.
+!macro CheckInUse relativePath
+  StrCpy $0 "$INSTDIR\${relativePath}"
+  ${If} ${FileExists} "$0"
+    System::Call 'kernel32::CreateFileW(w r0, i 0x40000000, i 0, p 0, i 3, i 0x80, p 0) p.r1'
+    IntCmp $1 -1 busy
+    System::Call 'kernel32::CloseHandle(p r1)'
+  ${EndIf}
+!macroend
+Function WaitForEditor
+  Push $0
+  Push $1
+  Push $2
+retry:
+  StrCpy $2 40
+probe:
+  !insertmacro CheckInUse "PDFEditorHE.exe"
+  !insertmacro CheckInUse "runtime\python312.dll"
+  !insertmacro CheckInUse "runtime\pythonw.exe"
+  !insertmacro CheckInUse "runtime\python.exe"
+  !insertmacro CheckInUse "runtime\Lib\site-packages\PySide6\Qt6Core.dll"
+  Pop $2
+  Pop $1
+  Pop $0
+  ClearErrors
+  Return
+busy:
+  Sleep 200
+  IntOp $2 $2 - 1
+  IntCmp $2 0 blocked blocked probe
+blocked:
+  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Save your work and close all PDFEditorHE windows. Then click Retry. If the file remains locked, check write access.$\r$\n$\r$\nשמור את העבודה וסגור את כל חלונות PDFEditorHE. לאחר מכן לחץ על נסה שנית. אם הקובץ עדיין נעול, בדוק הרשאות כתיבה.$\r$\n$\r$\n$0" /SD IDCANCEL IDRETRY retry
+  SetErrorLevel 32
+  Quit
+FunctionEnd
+
 Section "PDFEditorHE"
+  Call WaitForEditor
   SetShellVarContext current
   SetOutPath "$INSTDIR"
   File /r "${PAYLOAD}\*.*"

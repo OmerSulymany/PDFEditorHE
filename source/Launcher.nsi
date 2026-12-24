@@ -6,11 +6,11 @@ Icon "icon.ico"
 SilentInstall silent
 AutoCloseWindow true
 RequestExecutionLevel user
-VIProductVersion "4.1.0.0"
+VIProductVersion "4.1.1.0"
 VIAddVersionKey "ProductName" "PDFEditorHE"
 VIAddVersionKey "FileDescription" "PDF Editor HE Launcher"
-VIAddVersionKey "FileVersion" "4.1.0.0"
-VIAddVersionKey "ProductVersion" "4.1.0"
+VIAddVersionKey "FileVersion" "4.1.1.0"
+VIAddVersionKey "ProductVersion" "4.1.1"
 VIAddVersionKey "LegalCopyright" "PDFEditorHE"
 Section
   SetOutPath "$EXEDIR"

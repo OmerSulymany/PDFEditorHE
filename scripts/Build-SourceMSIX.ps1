@@ -3,7 +3,7 @@ param(
     [string]$Publisher,
     [string]$PublisherDisplayName,
     [string]$DisplayName = 'PDFEditorHE',
-    [string]$Version = '4.1.0.0',
+    [string]$Version = '4.1.1.0',
     [switch]$SmokeOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -62,6 +62,8 @@ $env:QT_QPA_PLATFORM = 'offscreen'
 try {
     & (Join-Path $runtime 'python.exe') (Join-Path $root 'scripts\SmokeTest.py')
     if ($LASTEXITCODE -ne 0) { throw 'Windows embedded runtime smoke test failed.' }
+    & (Join-Path $runtime 'python.exe') (Join-Path $root 'scripts\UpdateExitTest.py')
+    if ($LASTEXITCODE -ne 0) { throw 'Update exit tests failed.' }
 } finally {
     $env:APPDATA = $oldAppData
     $env:QT_QPA_PLATFORM = $oldQpa

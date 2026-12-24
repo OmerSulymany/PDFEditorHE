@@ -1,0 +1,81 @@
+name: Build and publish PDFEditorHE 4.1.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-4.1.1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.8'
+          architecture: x64
+      - name: Build and smoke-test Windows release
+        shell: pwsh
+        run: |
+          ./scripts/Build-SourceMSIX.ps1 -Version '4.1.1.0' -PackageName 'OmerSul.PDFEditorHE-PDFEditor' -Publisher 'CN=9A3BCAA3-850B-4E03-B5B2-10760D43A5A0' -PublisherDisplayName 'OmerSul' -DisplayName 'PDFEditorHE - PDF Editor'
+      - name: Download previous release for isolated upgrade test
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v4.1.0 --repo "$env:GITHUB_REPOSITORY" -p 'PDFEditorHE_4.1.0.0_x64_Setup.exe' -D "$env:RUNNER_TEMP"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve prior installation for testing' }
+      - name: Test locked files and in-place Windows upgrade from 4.1.0
+        shell: pwsh
+        run: |
+          python scripts/WindowsUpgradeTest.py
+          if ($LASTEXITCODE -ne 0) { throw 'Windows upgrade test failed' }
+          $target = Join-Path $env:RUNNER_TEMP 'PDFEditorHE-test-install'
+          foreach ($f in @('updates.py','printing.py','external_print.py','print_layout.py','page_canvas.py','signatures.py')) { if (!(Test-Path (Join-Path $target $f))) { throw "Missing installed module: $f" } }
+          $v = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFEditorHE').DisplayVersion
+          if ($v -ne '4.1.1.0') { throw 'Installed version mismatch' }
+          & (Join-Path $target 'runtime\python.exe') -c "import app, updates, printing, external_print, signatures, print_layout, page_canvas; assert app.APP_VERSION == '4.1.1'; assert not updates.is_packaged(); print('Installed app and 4.1.1 modules OK')"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed updater test failed' }
+      - name: Upload verified Windows packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDFEditorHE-4.1.1-Windows
+          path: dist/PDFEditorHE_4.1.1.0_x64*
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: PDFEditorHE-4.1.1-Windows
+          path: release
+      - name: Prepare checksums
+        working-directory: release
+        run: sha256sum PDFEditorHE_4.1.1.0_x64_Setup.exe PDFEditorHE_4.1.1.0_x64.msix > SHA256SUMS.txt
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          if gh release view v4.1.1 >/dev/null 2>&1; then
+            echo 'Release v4.1.1 already exists; leaving it untouched.'
+            exit 0
+          fi
+          cat > release-notes.md <<'EOF'
+          ## PDFEditorHE 4.1.1 — תיקון עדכונים ב־Windows
+          - בגרסה העצמאית אשף ההתקנה עולה לאחר סגירת העורך. אם מבטלים את שמירת המסמך, גם העדכון מתבטל.
+          - המתקין ממתין לשחרור הקבצים. אם נשארו חלונות פתוחים, שמרו את העבודה, סגרו את כולם ולחצו על נסה שנית.
+          - אם העדכון מתוך גרסה קודמת נתקע, סגרו את כל חלונות התוכנה והפעילו את קובץ ההתקנה מהעמוד הזה מעל הגרסה הקיימת.
+          - Standalone updates now leave the Qt event loop before starting setup. The installer waits for the previous process and checks for locked files before copying. It does not force-close documents.
+          - If an older update stalls, save your work, close all PDFEditorHE windows and run the EXE from this release over the existing installation.
+          - Unsigned x64 installer. The unsigned MSIX is for Store submission only. Microsoft Store updates remain separate.
+          EOF
+          gh release create v4.1.1 release/PDFEditorHE_4.1.1.0_x64_Setup.exe release/PDFEditorHE_4.1.1.0_x64.msix release/SHA256SUMS.txt --target "$SOURCE_COMMIT" --title 'PDFEditorHE 4.1.1 — Windows updater fix' --notes-file release-notes.md --latest
+          gh release view v4.1.1 --json tagName,url,assets --jq '{tagName,url,assets:[.assets[]|{name,size,url,digest}]}'

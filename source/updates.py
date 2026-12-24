@@ -181,6 +181,23 @@ def download_installer(release, cancelled=lambda: False, progress=lambda _: None
         raise
 
 
+def open_installer(release, path):
+    """Run a verified standalone update only after the editor's event loop exits."""
+    path = Path(path)
+    if (sys.platform != "win32" or is_packaged() or path.name != release.filename
+            or path.is_symlink() or path.parent.is_symlink()
+            or path.parent.parent.resolve() != Path(tempfile.gettempdir()).resolve()
+            or not path.parent.name.startswith("PDFEditorHE-update-")):
+        raise UpdateError("Unexpected update path")
+    # Save and security prompts can leave the file on disk for a long time.
+    # Recheck it immediately before asking the Windows shell to open it.
+    with path.open("rb") as stream:
+        if (os.fstat(stream.fileno()).st_size != release.size
+                or not hmac.compare_digest(hashlib.file_digest(stream, "sha256").hexdigest(), release.sha256)):
+            raise UpdateError("Installer changed before launch")
+    os.startfile(str(path), "open", arguments=f"/WAITPID={os.getpid()}", cwd=str(path.parent))
+
+
 def discard_download(path):
     # Only clean directories created by our updater, never arbitrary paths.
     path = Path(path)

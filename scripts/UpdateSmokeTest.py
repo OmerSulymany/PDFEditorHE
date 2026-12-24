@@ -81,7 +81,7 @@ def run_update_tests(gui=None, win=None):
                     break
                 QTest.qWait(10)
             assert check.call_count == 1 and info.call_count == 1 and win.a_update.isEnabled()
-            assert app.APP_VERSION == '4.1.0'
+            assert app.APP_VERSION == '4.1.1'
         if updates.sys.platform == 'win32':
             with patch.object(updates, 'is_packaged', return_value=False), \
                  patch.object(updates, 'check_for_update', return_value=release), \
@@ -107,7 +107,7 @@ def run_update_tests(gui=None, win=None):
                         if win._update_job is None:
                             break
                         QTest.qWait(10)
-                assert cleanup.call_count == 1 and not launch.called
+                assert cleanup.call_count == 1 and not launch.called and win._pending_update is None
     print('Updater tests passed: versions, bad metadata, origin, integrity, cancellation, UI and Store routing.')
 
 
