@@ -20,7 +20,8 @@ import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException;
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility;
 
 public final class Main extends Activity {
-    boolean he,night,busy,dirty,full;
+    boolean he,night,dirty,full;
+    volatile boolean busy;
     int bg,fg,soft,panel,accent,index,total;
     static final int NAVY=0xff112543,BLUE=0xff1263d4,WHITE=Color.WHITE;
     SharedPreferences pref;
@@ -62,7 +63,7 @@ public final class Main extends Activity {
         pref=getSharedPreferences("reader",MODE_PRIVATE);he=pref.getBoolean("he",true);night=pref.getBoolean("night",false);
         folder=new File(getCacheDir(),"job-"+UUID.randomUUID());folder.mkdirs();
         for(File dir:new File[]{getCacheDir(),new File(getCacheDir(),"exchange")}){
-            File[] fs=dir.listFiles();if(fs!=null)for(File f:fs)if((dir!=getCacheDir()&&dir.getName().equals("exchange")||f.getName().startsWith("job-"))&&System.currentTimeMillis()-f.lastModified()>86400000L)clean(f);
+            File[] fs=dir.listFiles();if(fs!=null)for(File f:fs)if((dir.getName().equals("exchange")||f.getName().startsWith("job-"))&&System.currentTimeMillis()-f.lastModified()>86400000L)clean(f);
         }
         root=new FrameLayout(this);root.setBackgroundColor(NAVY);setContentView(root);
         root.setOnApplyWindowInsetsListener((v,in)->{v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());return in;});
@@ -76,6 +77,7 @@ public final class Main extends Activity {
             File file=new File(state.getString("current",""));
             if(state.containsKey("camera"))camera=Uri.parse(state.getString("camera"));
             if(state.containsKey("out"))outgoing=new File(state.getString("out"));
+            saveDocument=state.getBoolean("saveDocument");if(state.containsKey("src"))source=Uri.parse(state.getString("src"));
             if(file.isFile()&&file.getParentFile().getParentFile().equals(getCacheDir())){
                 name=state.getString("name");index=state.getInt("index");current=file;folder=file.getParentFile();
                 dirty=state.getBoolean("dirty");total=state.getInt("total");
@@ -93,6 +95,7 @@ public final class Main extends Activity {
         if(current!=null){b.putString("current",current.getPath());b.putString("name",name);b.putBoolean("dirty",dirty);
             b.putInt("total",total);b.putInt("index",index);b.putBoolean("locked",!password.isEmpty());}
         if(camera!=null)b.putString("camera",camera.toString());if(outgoing!=null)b.putString("out",outgoing.getPath());
+        b.putBoolean("saveDocument",saveDocument);if(source!=null)b.putString("src",source.toString());
     }
     protected void onDestroy(){super.onDestroy();if(isFinishing())worker.execute(()->clean(folder));worker.shutdown();}
     LinearLayout col(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v;}
@@ -229,20 +232,23 @@ public final class Main extends Activity {
         action(s("כלים","Tools"),()->new Tools(this).menu());
     }
     void menu(){
-        list(name,new String[]{s("ביטול פעולה","Undo"),s("ביצוע חוזר","Redo"),s("שיתוף PDF","Share PDF"),s("סימניות ותוכן עניינים","Bookmarks and contents"),s("נעילה בסיסמה","Password protection"),s("מסך מלא","Full screen"),s("היפוך צבעי העמוד","Invert display"),s("התאם עמוד","Fit page"),s("סגור מסמך","Close PDF")},i->{
+        if(view.stamp!=null){toast(s("סיים את ההצבה תחילה","Finish placement first"));return;}
+        list(name,new String[]{s("ביטול פעולה","Undo"),s("ביצוע חוזר","Redo"),s("שיתוף PDF","Share PDF"),s("סימניות ותוכן עניינים","Bookmarks and contents"),s("נעילה בסיסמה","Password protection"),s("מסך מלא","Full screen"),s("היפוך צבעי העמוד","Invert display"),s("התאם עמוד","Fit page"),s("סגור מסמך","Close PDF"),s("התאמה לרוחב","Fit width"),s("הערות בעמוד","Page notes")},i->{
             switch(i){
                 case 0:history(undo,redo);break;case 1:history(redo,undo);break;
                 case 2:savePdf(true);break;case 3:bookmarks();break;
                 case 4:prompt(s("סיסמה לעותק • ריק להסרת נעילה","Password for copy • blank to unlock"),"",true,v->{password=v;dirty=true;updateTitle();toast(s("השינוי יחול בשמירת עותק","Applies when saving a copy"));});break;
                 case 5:fullscreen(true);break;case 6:view.dark=!view.dark;view.invalidate();break;
-                case 7:view.fit();break;case 8:leave();
+                case 7:view.fit();break;case 8:leave();break;
+                case 9:view.fit();if(view.image!=null)view.zoom=Math.max(1f,(view.getWidth()-dp(16))*view.ptHeight/((view.getHeight()-dp(16))*view.ptWidth));break;
+                case 10:notes();
             }
         });
     }
     void fullscreen(boolean yes){full=yes;for(View v:new View[]{top,nav,bottom})v.setVisibility(yes?8:0);view.fit();}
     void updateTitle(){title.setText((dirty?"• ":"")+name);counter.setText((index+1)+" / "+total);}
     static class Frame {
-        Bitmap bmp;List<Kit.Hit> links=new ArrayList<>();float w,h;
+        Bitmap bmp;List<RectF> notes=new ArrayList<>();List<Kit.Hit> links=new ArrayList<>();float w,h;
     }
     void go(int n){
         if(n<0||n>=total||busy)return;
@@ -257,10 +263,13 @@ public final class Main extends Activity {
             try(PDDocument d=Kit.load(current)){
                 Kit.Box box=new Kit.Box(d.getPage(n));p.w=box.w;p.h=box.h;
                 p.links=Kit.links(d,n);
+                for(com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation annotation:d.getPage(n).getAnnotations()){
+                    if(annotation instanceof com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText&&annotation.getRectangle()!=null)p.notes.add(box.link(annotation.getRectangle()));
+                }
                 Kit.Lines lines=new Kit.Lines(null);lines.read(d,n);p.links.addAll(lines.hits);
             }catch(Exception ignored){}
             return p;
-        },p->{index=n;updateTitle();view.image=p.bmp;view.ptWidth=p.w;view.ptHeight=p.h;view.links=p.links;view.highlight=hit;
+        },p->{index=n;updateTitle();view.image=p.bmp;view.ptWidth=p.w;view.ptHeight=p.h;view.links=p.links;view.notes=p.notes;view.highlight=hit;
             if(reset)view.fit();view.invalidate();});
     }
     File temp(String ext)throws IOException{return File.createTempFile("edit-",ext,folder);}
@@ -353,15 +362,14 @@ public final class Main extends Activity {
             File f=file;
             try(PDDocument d=PDDocument.load(file,pass,com.tom_roush.pdfbox.io.MemoryUsageSetting.setupMixed(24L<<20))){
                 if(d.isEncrypted()){
-                    if(!d.getCurrentAccessPermission().isOwnerPermission()&&!d.getCurrentAccessPermission().canModify())throw new IOException(s("נדרשת סיסמת בעלים לעריכה","Owner password required to edit"));
-                    if(pass.isEmpty())throw new IOException(s("דרושה סיסמת בעלים","Owner password required"));
+                    if(!d.getCurrentAccessPermission().isOwnerPermission()||pass.isEmpty())throw new SecurityException("Owner password");
                     f=temp(".pdf");d.setAllSecurityToBeRemoved(true);d.save(f);
                 }
             }
             return new Object[]{f,Kit.probe(f),label(uri)};
         },v->{password=pass;remember(uri,(String)v[2]);start((File)v[0],(String)v[2],(int)v[1],false);},ex->{
-            if(ex instanceof InvalidPasswordException)prompt(s("סיסמת המסמך","Document password"),"",true,p->readPdf(file,uri,p));
-            else {error(ex);if(ex instanceof SecurityException)forget(uri);}
+            if(ex instanceof InvalidPasswordException||ex instanceof SecurityException)prompt(s("סיסמת בעל המסמך","Owner password"),"",true,p->readPdf(file,uri,p));
+            else error(ex);
         });
     }
     Bitmap bitmap(Uri uri)throws Exception{
@@ -390,6 +398,11 @@ public final class Main extends Activity {
     }
     String base(){return name==null?"PDFEditorHE":name.replaceFirst("(?i)\\.pdf$","").replaceAll("[/\\\\]","_");}
     void output(File f,String mime,String filename,boolean doc){
+        if(!doc&&!password.isEmpty()){
+            confirm(s("קובץ הייצוא יהיה ללא סיסמה. להמשיך?","The export will be unprotected. Continue?"),()->writeOutput(f,mime,filename,doc));
+        }else writeOutput(f,mime,filename,doc);
+    }
+    void writeOutput(File f,String mime,String filename,boolean doc){
         outgoing=f;saveDocument=doc;outType=mime;
         launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType(mime).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,filename),OUTPUT);
     }
@@ -416,14 +429,48 @@ public final class Main extends Activity {
         });
     }
     void editMenu(){
-        list(s("עריכה","Edit"),new String[]{s("הוספת טקסט","Add text"),s("עט","Pen"),s("מרקר","Highlight"),s("קו","Line"),s("מלבן","Rectangle"),s("אליפסה","Ellipse"),s("מדידה וכיול","Measure and calibrate"),s("בחירת אזור לייצוא","Select region"),s("הוספת תמונה","Add image"),s("צבע ועובי","Color and width"),s("ביטול פעולה","Undo"),s("ביצוע חוזר","Redo")},i->{
+        list(s("עריכה","Edit"),new String[]{s("הוספת טקסט","Add text"),s("עט","Pen"),s("מרקר","Highlight"),s("קו","Line"),s("מלבן","Rectangle"),s("אליפסה","Ellipse"),s("מדידה וכיול","Measure and calibrate"),s("בחירת אזור לייצוא","Select region"),s("הוספת תמונה","Add image"),s("צבע ועובי","Color and width"),s("ביטול פעולה","Undo"),s("ביצוע חוזר","Redo"),s("הערה חדשה","New note"),s("מדידת שטח מלבני","Rectangular area"),s("כיסוי לבן","White cover"),s("הערות בעמוד","Page notes")},i->{
             if(i==0)prompt(s("הוספת טקסט","Add text"),"",false,v->{if(!v.trim().isEmpty())typed(v);});
             else if(i<8){view.mode=i;bottom.removeAllViews();action(s("סיום","Done"),this::toolsBar);action(s("ביטול פעולה","Undo"),()->history(undo,redo));action(s("צבע","Color"),this::colors);toast(s("גרור על העמוד","Drag on the page"));}
-            else if(i==8)pick(STAMP);else if(i==9)colors();else if(i==10)history(undo,redo);else history(redo,undo);
+            else if(i==8)pick(STAMP);else if(i==9)colors();else if(i==10)history(undo,redo);else if(i==11)history(redo,undo);
+            else if(i==15)notes();
+            else {
+                Runnable begin=()->{view.mode=i==12?10:i==13?11:12;bottom.removeAllViews();action(s("סיום","Done"),this::toolsBar);
+                    action(s("ביטול פעולה","Undo"),()->history(undo,redo));
+                    toast(i==12?s("הקש במקום הרצוי להערה","Tap to place a note"):s("גרור מלבן בעמוד","Drag a rectangle"));};
+                if(i==14)confirm(s("זהו כיסוי חזותי. המידע שמתחת נשאר בקובץ ואפשר לחלץ אותו. אין להשתמש להסתרת מידע רגיש.","Visual cover only. Underlying data remains recoverable. Do not use for redaction."),begin);else begin.run();
+            }
         });
     }
     void typed(String v){
         try{Bitmap b=Kit.label(v,view.color,72,false);place(b,Math.min(.85f,Math.max(.08f,b.getWidth()/2600f)));}catch(Exception e){error(e);}
+    }
+    void notes(){
+        job(()->{
+            ArrayList<String> notes=new ArrayList<>();try(PDDocument d=Kit.load(current)){
+                for(com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation a:d.getPage(index).getAnnotations()){
+                    if(a.getContents()!=null&&!a.getContents().trim().isEmpty())notes.add(a.getContents());
+                }
+            }return notes;
+        },items->{if(items.isEmpty())toast(s("אין הערות בעמוד","No page notes"));
+            else list(s("הערות","Notes"),items.toArray(new String[0]),n->show(dialog(null).setMessage(items.get(n)).setPositiveButton(s("סגור","Close"),null)));});
+    }
+    void note(float x,float y){
+        prompt(s("הערה חדשה","New note"),"",false,t->{
+            if(t.trim().isEmpty())return;
+            modify(d->{
+                PDPage p=d.getPage(index); Kit.Box k=new Kit.Box(p);float side=Math.min(22,Math.min(k.w,k.h));
+                float u=Math.max(0,Math.min(k.w-side,x*k.w)),v=Math.max(0,Math.min(k.h-side,(1-y)*k.h-side));
+                float x0=k.x+k.a*u+k.c*v,y0=k.y+k.b*u+k.d*v;
+                com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText ann=new com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationText();
+                ann.setContents(t);ann.setName("Comment");ann.setRectangle(new PDRectangle(Math.min(x0,x0+(k.a+k.c)*side),Math.min(y0,y0+(k.b+k.d)*side),side,side));
+                ann.setPrinted(true);ann.constructAppearances(d);p.getAnnotations().add(ann);
+            },index);
+        });
+    }
+    void area(float squarePoints){
+        String result=String.format(Locale.US,"%.2f cm²",squarePoints*Math.pow(2.54*view.mmScale/72,2));
+        list(result,new String[]{s("העתקה","Copy"),s("הוספה למסמך","Place on page")},i->{if(i==0)copyText(result);else typed(result);});
     }
     void colors(){
         list(s("צבע","Color"),new String[]{s("כחול","Blue"),s("שחור","Black"),s("אדום","Red"),s("ירוק","Green"),s("סגול","Violet"),s("לבן","White")},i->{

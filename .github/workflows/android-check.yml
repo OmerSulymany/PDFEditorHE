@@ -28,14 +28,32 @@ jobs:
           echo no | avdmanager create avd -n reader -k "system-images;android-33;google_apis;x86_64" -f
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
-          emulator -avd reader -no-snapshot -noaudio -no-window -gpu swiftshader_indirect -no-boot-anim -no-metrics >emu.log 2>&1 &
+          emulator -avd reader -no-snapshot -noaudio -no-window -gpu swiftshader -feature -Vulkan -no-boot-anim -no-metrics >emu.log 2>&1 &
+          emupid=$!
           trap 'tail -35 emu.log; adb logcat -d -s MobileQA AndroidRuntime PDFEditorHE | tail -100' EXIT
-          timeout 280 adb wait-for-device
+          adb start-server
+          for i in {1..40}; do
+            kill -0 "$emupid" || exit 1
+            if adb devices | grep -q 'device$'; then break; fi
+            sleep 2
+          done
+          timeout 15 adb wait-for-device
           for i in {1..120}; do
             if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
             sleep 2
           done
+          adb shell wm size 720x1440
+          adb shell wm density 320
+          adb shell input keyevent 82
           adb install android/build/PDFEditorHE.apk
           adb install android/build/test.apk
-          adb shell am instrument -w il.co.omers.pdf.test/il.co.omers.pdf.RuntimeTest | tee results
+          timeout 180 adb shell am instrument -w il.co.omers.pdf.test/il.co.omers.pdf.RuntimeTest | tee results
           grep -q 'result=PASS' results
+          adb pull /sdcard/Android/data/il.co.omers.pdf/files/qa screens
+      - name: Keep synthetic UI screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-screens
+          path: screens/*.png
+          if-no-files-found: error
+          retention-days: 5

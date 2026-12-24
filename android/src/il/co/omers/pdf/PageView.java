@@ -11,6 +11,7 @@ final class PageView extends View {
     final Paint paint=new Paint(7);
     Bitmap image,stamp;
     RectF box,highlight;
+    List<RectF> notes=Collections.emptyList();
     float zoom=1,dx,dy,downX,downY,oldX,oldY;
     int mode,color=0xff075bc2;
     float thickness=3,mmScale=1,ptWidth=595,ptHeight=842;
@@ -35,6 +36,7 @@ final class PageView extends View {
             public boolean onSingleTapConfirmed(MotionEvent e){
                 if(image==null||mode!=0)return false;
                 float x=(e.getX()-page.left)/page.width(),y=(e.getY()-page.top)/page.height();
+                for(RectF pos:notes)if(pos.contains(x,y)){main.notes();return true;}
                 for(Kit.Hit h:links)if(h.rect!=null&&h.rect.contains(x,y)){main.follow(h);return true;}
                 return false;
             }
@@ -84,13 +86,19 @@ final class PageView extends View {
             paint.setColor(0xff1264dd);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(main.dp(1));c.drawRect(r,paint);
             paint.setStyle(Paint.Style.FILL);c.drawCircle(r.right,r.bottom,main.dp(7),paint);
         }
+        for(RectF pos:notes){
+            RectF r=project(pos);paint.setStyle(Paint.Style.FILL);paint.setColor(0xffffca28);c.drawRoundRect(r,3,3,paint);
+            paint.setColor(0xff714210);paint.setStrokeWidth(2);
+            for(float i=1;i<=3;i++)c.drawLine(r.left+r.width()*.15f,r.top+i*r.height()*.25f,r.right-r.width()*.15f,r.top+i*r.height()*.25f,paint);
+        }
         if(path!=null){c.save();c.clipRect(page);c.translate(l,t);c.scale(w/ptWidth,h/ptHeight);drawPath(c);c.restore();}
     }
     void drawPath(Canvas c){
         paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(thickness);
         paint.setStyle(Paint.Style.STROKE);paint.setColor(color);
         if(mode==2){paint.setColor(0x70ffce00);paint.setStyle(Paint.Style.FILL);}
-        if(mode==7){paint.setColor(0x604892f2);paint.setStyle(Paint.Style.FILL);}
+        if(mode==12){paint.setColor(Color.WHITE);paint.setStyle(Paint.Style.FILL);}
+        if(mode==7||mode==11){paint.setColor(0x604892f2);paint.setStyle(Paint.Style.FILL);}
         c.drawPath(path,paint);
     }
     float x(float x){return max(0,min(1,(x-page.left)/page.width()));}
@@ -129,9 +137,11 @@ final class PageView extends View {
                     else path.addRect(r,Path.Direction.CW);
                 }
                 if(a==1){
-                    if(moved&&mode==6)main.measure((float)hypot(x1-x0,y1-y0)*25.4f/72);
+                    if(mode==10)main.note(x(X),y(Y));
+                    else if(mode==11&&moved)main.area(r.width()*r.height());
+                    else if(moved&&mode==6)main.measure((float)hypot(x1-x0,y1-y0)*25.4f/72);
                     else if(moved&&mode==7&&r.width()>2&&r.height()>2)main.region(new RectF(r.left/ptWidth,r.top/ptHeight,r.right/ptWidth,r.bottom/ptHeight));
-                    else if(moved&&mode<6)commitPath();
+                    else if(moved&&(mode<6||mode==12))commitPath();
                     path=null;
                 }
             }

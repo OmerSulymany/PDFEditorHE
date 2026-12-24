@@ -19,11 +19,26 @@ public final class RuntimeTest extends Instrumentation {
         Log.i("MobileQA",name+" passed");
     }
     public void onCreate(Bundle b){super.onCreate(b);start();}
+    private void screenshot(Main m, String label, android.view.View view) throws Exception {
+        // Only for synthetic documents in a fresh test installation.
+        waitForIdleSync();
+        Bitmap[] snap=new Bitmap[1];
+        runOnMainSync(()->{
+            Bitmap b=Bitmap.createBitmap(view.getWidth(),view.getHeight(),Bitmap.Config.ARGB_8888);
+            view.draw(new Canvas(b));snap[0]=b;
+        });
+        File dir=new File(m.getExternalFilesDir(null),"qa");
+        dir.mkdirs();
+        try(OutputStream stream=new FileOutputStream(new File(dir,label+".png"))){
+            snap[0].compress(Bitmap.CompressFormat.PNG,100,stream);
+        }
+        snap[0].recycle();
+    }
     @Override public void onStart(){
         Bundle result=new Bundle();
         try{
             Main m=(Main)startActivitySync(new Intent(getTargetContext(),Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            check(m.body!=null,"Home");
+            check(m.body!=null,"Home");\n            screenshot(m,"home",m.body);
             File f=m.temp(".pdf");
             Bitmap img=Kit.label("בדיקה",Color.BLUE,60,false);
             Bitmap solid=Bitmap.createBitmap(28,28,Bitmap.Config.ARGB_8888);solid.eraseColor(Color.RED);
@@ -66,7 +81,11 @@ public final class RuntimeTest extends Instrumentation {
             runOnMainSync(()->m.start(f,"Sample.pdf",8,true));
             for(int i=0;i<600&&m.busy;i++)SystemClock.sleep(200);
             check(m.view!=null&&m.view.image!=null,"Main page view");
+            screenshot(m,"editor",m.body);
             Print pr=new Print(m);pr.mode=1;pr.rtl=true;
+            runOnMainSync(pr::show);
+            screenshot(m,"booklet",pr.settings.getWindow().getDecorView());
+            runOnMainSync(()->pr.settings.dismiss());
             File booklet=pr.compose(false);check(Kit.probe(booklet)==4,"8 pages to 4 sides");
             Bitmap sample=Kit.render(booklet,0,840);
             check(sample.getWidth()>sample.getHeight()&&Color.green(sample.getPixel(135,189))<120,"Booklet front left placement");
