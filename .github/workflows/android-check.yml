@@ -1,0 +1,41 @@
+name: Android editor checks
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build locally signed test APKs
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          bash android/build.sh test
+      - name: Run PDF, signature and printing tests on Android
+        run: |
+          set -eo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "system-images;android-33;google_apis;x86_64" "emulator"
+          echo no | avdmanager create avd -n reader -k "system-images;android-33;google_apis;x86_64" -f
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          emulator -avd reader -no-snapshot -noaudio -no-window -gpu swiftshader_indirect -no-boot-anim -no-metrics >emu.log 2>&1 &
+          trap 'tail -35 emu.log; adb logcat -d -s MobileQA AndroidRuntime PDFEditorHE | tail -100' EXIT
+          timeout 280 adb wait-for-device
+          for i in {1..120}; do
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 2
+          done
+          adb install android/build/PDFEditorHE.apk
+          adb install android/build/test.apk
+          adb shell am instrument -w il.co.omers.pdf.test/il.co.omers.pdf.RuntimeTest | tee results
+          grep -q 'result=PASS' results
