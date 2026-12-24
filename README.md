@@ -6,11 +6,15 @@ PDFEditorHE is a multilingual Windows desktop PDF editor. View and annotate docu
 
 ## Download / הורדה
 
-[**PDFEditorHE 4.1.0 for Windows (x64)**](https://github.com/OmerSulymany/PDFEditorHE/releases/tag/v4.1.0)
+[**PDFEditorHE 4.1.1 for Windows (x64)**](https://github.com/OmerSulymany/PDFEditorHE/releases/tag/v4.1.1)
 
-- [Standalone Windows installer (EXE)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.1.0/PDFEditorHE_4.1.0.0_x64_Setup.exe) — unsigned.
-- [Microsoft Store submission package (MSIX)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.1.0/PDFEditorHE_4.1.0.0_x64.msix) — unsigned, intended for Store submission.
-- [SHA-256 checksums](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.1.0/SHA256SUMS.txt).
+- [Standalone Windows installer (EXE)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.1.1/PDFEditorHE_4.1.1.0_x64_Setup.exe) — unsigned.
+- [Microsoft Store submission package (MSIX)](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.1.1/PDFEditorHE_4.1.1.0_x64.msix) — unsigned, intended for Store submission.
+- [SHA-256 checksums](https://github.com/OmerSulymany/PDFEditorHE/releases/download/v4.1.1/SHA256SUMS.txt).
+
+**עדכון מגרסה קודמת** — אם העדכון נתקע, שמרו את המסמכים, סגרו את כל חלונות PDFEditorHE והפעילו את קובץ ה־EXE שלמעלה מעל ההתקנה הקיימת. אין צורך להסיר את הגרסה הישנה. להתקנה מהחנות יש להשתמש בעדכוני Microsoft Store.
+
+**Updating the standalone edition** — If the old updater stalls, save your documents, close all PDFEditorHE windows and run the EXE above over your existing installation. If a file remains in use, close the other window and choose Retry. Store installations use Microsoft Store updates.
 
 ## Signatures and booklet printing / חתימות והדפסת חוברות
 
@@ -38,7 +42,7 @@ Use **Ctrl+Alt+S** for visual signatures and stamps. Use **Ctrl+P** to print or 
 
 ## Release status
 
-Version 4.1.0 is available on GitHub. The Windows installer, DPAPI signature vault, PDF export, sheet order and print-to-file tests passed. Physical printers and paper feed direction have not been tested. A live end-to-end upgrade on a user's PC has not been tested. Microsoft Store certification and publication are separate; this GitHub release has not been submitted to the Store.
+Version 4.1.1 is available on GitHub. The installer was tested on Windows with 4.1.0 open and again after closing it. The lock check prevented a partial upgrade and the in-place upgrade succeeded. Save cancellation and Windows launch refusal were tested with simulated prompts. Interactive Windows security prompts and physical printers have not been tested. Microsoft Store certification and publication are separate; this GitHub release has not been submitted to the Store.
 
 ## License
 
