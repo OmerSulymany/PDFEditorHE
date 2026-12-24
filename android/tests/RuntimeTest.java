@@ -38,7 +38,8 @@ public final class RuntimeTest extends Instrumentation {
         Bundle result=new Bundle();
         try{
             Main m=(Main)startActivitySync(new Intent(getTargetContext(),Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            check(m.body!=null,"Home");\n            screenshot(m,"home",m.body);
+            check(m.body!=null,"Home");
+            screenshot(m,"home",m.body);
             File f=m.temp(".pdf");
             Bitmap img=Kit.label("בדיקה",Color.BLUE,60,false);
             Bitmap solid=Bitmap.createBitmap(28,28,Bitmap.Config.ARGB_8888);solid.eraseColor(Color.RED);
